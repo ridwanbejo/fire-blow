@@ -34,7 +34,7 @@ const LOG_LINES = 200 // the event log forgets older ones
 const ARM_LENGTH = 1.8 // how close one must be to pick something up
 const UP = new Vector3(0, 1, 0)
 const SUN = new Vector3(6, 12, 5).multiplyScalar(2)
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
+const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
 
 const THROWS: Record<string, GrenadeKind> = { KeyG: 'hand', KeyT: 'smoke', KeyF: 'flash' }
 /** The shop, in the order of its number keys, 0 last. */
@@ -72,6 +72,8 @@ export interface View {
   /** What lies within reach. */
   canPick?: string
   shop: boolean
+  /** The ranking table is open. */
+  board: boolean
   /** An enemy in range is under the crosshair. */
   onTarget: boolean
   /** The last seconds, in slow motion. */
@@ -320,6 +322,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       /** Seconds left of the slow motion that closes the match. */
       ending: ENDING,
       shop: false,
+      board: false,
       over: false,
     }
   }, [settings, entrants, map, looks, bodies, pistol, us, ru, sniper, hand, smoke, flashbang, training])
@@ -400,6 +403,10 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       if (e.code === 'KeyV') g.firstPerson = !g.firstPerson
       if (e.code === 'KeyH' && !training) {
         g.shop = !g.shop
+        g.nextView = 0
+      }
+      if (e.code === 'Tab') {
+        g.board = !g.board
         g.nextView = 0
       }
       const digit = e.code.startsWith('Digit') ? (Number(e.code.at(-1)) + 9) % 10 : -1
@@ -851,6 +858,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         flags: g.flags.map(({ letter, owner, hold }) => ({ letter, owner, hold })),
         atFlag: atFlag && { letter: atFlag.letter, contested: around(atFlag).size > 1 },
         shop: g.shop,
+        board: g.board,
         canPick: find && (find.gun ? GUNS[find.gun.kind].name : AMMO[find.ammo!].name.toLowerCase()),
         onTarget: !dead && best !== undefined && best.fighter.health > 0 && !arena.smoky(you.rig.eye, best.hit.point),
         ending: g.ending < ENDING,

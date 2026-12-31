@@ -28,6 +28,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 | Q | use the medical kit |
 | E | pick up ammo or a gun |
 | H | open or close the shop; while it is open 1 to 9 and 0 buy what the pictures show |
+| Tab | show or hide the ranking |
 | Mouse wheel | scroll the event log |
 | V | camera: third person / first person |
 

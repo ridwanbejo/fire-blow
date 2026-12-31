@@ -25,6 +25,7 @@ const CONTROLS = [
   ['Q', 'use the medical kit'],
   ['E', 'pick up ammo or a gun'],
   ['H', 'open / close the shop'],
+  ['Tab', 'show / hide the ranking'],
   ['V', 'third person / first person'],
   ['Mouse wheel', 'scroll the event log'],
   ['Esc', 'pause'],
@@ -362,9 +363,11 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
                 {minutes}
               </p>
               {view.flags.length > 0 && <Flags view={view} sides={settings.character === 'police' ? ['police', 'rioter'] : ['rioter', 'police']} />}
-              <aside className="board">
-                <Ranking standings={view.standings} />
-              </aside>
+              {view.board && (
+                <aside className="board">
+                  <Ranking standings={view.standings} />
+                </aside>
+              )}
             </>
           )}
           <Log lines={view.log} />
