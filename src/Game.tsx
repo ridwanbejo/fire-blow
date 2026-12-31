@@ -24,6 +24,7 @@ const VIEW = 60 // degrees
 const SCOPE = 9 // degrees seen through the scope, about seven times closer
 const ELBOW_ROOM = 0.6 // closest two characters can get
 const SENSITIVITY = 0.0022
+const HEARD = 25 // metres from which the steps of others can be heard
 const DROP_EVERY = 60 // seconds
 const MAX_CRATES = 12
 const MAX_GUNS = 16 // that lie around
@@ -635,6 +636,21 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     game.grenades = game.grenades.filter((grenade) => !gone.has(grenade))
   }
 
+  const footstep = (fighter: Fighter) => {
+    const running = fighter.velocity.length() > 2.2 && !fighter.crouching
+    const wet = game.arena.wet(fighter.position)
+    let volume = wet ? (running ? 0.45 : 0.3) : running ? 0.4 : 0.25
+    let side = 0
+    if (fighter !== game.you) {
+      const way = fighter.position.clone().setY(fighter.position.y + 1.6).sub(camera.position)
+      const distance = way.length()
+      if (distance > HEARD) return
+      volume /= 1 + (distance / 6) ** 2
+      side = 0.8 * way.normalize().dot(new Vector3().setFromMatrixColumn(camera.matrixWorld, 0))
+    }
+    sfx.step(wet ? 'water-step' : running ? 'running' : 'walk', volume, side)
+  }
+
   const lineOfFire = () => {
     const caster = new Raycaster()
     caster.setFromCamera(new Vector2(), camera)
@@ -666,6 +682,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     for (const { fighter, bot } of g.bots) {
       fighter.rig.showDetail(closest.includes(fighter) && away(fighter) < 8)
       if (fighter.life.dead) continue
+      fighter.rig.onEvent = (event) => event === 'step' && footstep(fighter)
       bot.update(dt, world)
       if (!fighter.rig.busy) pickUp(fighter)
     }
@@ -681,10 +698,8 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       const wish = new Vector3(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW'))
       wish.normalize().multiplyScalar((you.crouching ? CROUCH : walking ? WALK : RUN) * speedWith(you.weapon))
       you.rig.onEvent = (event) => {
-        const running = you.velocity.length() > 2.2 && !you.crouching
-        const wet = (event === 'step' || event === 'land') && g.arena.wet(you.position)
-        if (wet) sfx.step('water-step', event === 'land' ? 0.7 : running ? 0.45 : 0.3)
-        else if (event === 'step') sfx.step(running ? 'running' : 'walk')
+        if (event === 'step') footstep(you)
+        else if (event === 'land' && arena.wet(you.position)) sfx.step('water-step', 0.7)
         else sfx[event]()
         if (event === 'boltOpen') eject(you)
       }

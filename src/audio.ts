@@ -83,14 +83,14 @@ for (const name of NAMES) {
 /** Browsers keep audio off until the first click. */
 export const unlockAudio = () => context.resume()
 
-function play(name: Sound, volume: number, offset: number, duration?: number) {
+function play(name: Sound, volume: number, offset: number, duration?: number, side = 0) {
   const buffer = buffers.get(name)
   if (!buffer) return
   const source = context.createBufferSource()
   source.buffer = buffer
   const gain = context.createGain()
   gain.gain.value = volume
-  source.connect(gain).connect(ears)
+  source.connect(gain).connect(new StereoPannerNode(context, { pan: side })).connect(ears)
   source.start(0, offset, duration)
 }
 
@@ -125,10 +125,11 @@ export const sfx = {
     source.connect(gain).connect(ears)
     source.start(context.currentTime + distance / 343)
   },
-  step(kind: keyof typeof STEPS, volume = kind === 'walk' ? 0.25 : 0.4) {
+  /** `side` runs from -1, left, to 1, right. */
+  step(kind: keyof typeof STEPS, volume: number, side = 0) {
     const { length, at } = STEPS[kind]
     const [start, peak] = at[step++ % at.length]
-    play(kind, volume / peak, start, length)
+    play(kind, volume / peak, start, length, side)
   },
   // Offsets skip the silence at the start of each file.
   land: () => play('jump-landing', 0.7, 0.07),

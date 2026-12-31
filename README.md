@@ -120,7 +120,7 @@ and `SpawnA` and `SpawnB` are the team starts.
 - With a rifle: idle, kneeling, running, running backward and both strafe clips.
 - **Made in code, because there is no clip for it:** walk, crouch walk, recoil, reload, changing guns, working the bolt.
 
-Sounds are in `public/sfx`. The explosion, the shots of the rifles, the flash grenade and the ringing ears are made in code (`src/audio.ts`). Footsteps are cut from the recordings and played when a foot lands;
+Sounds are in `public/sfx`. The explosion, the shots of the rifles, the flash grenade and the ringing ears are made in code (`src/audio.ts`). Footsteps are cut from the recordings and played when a foot lands, for you and for the computer players: louder when close, from the left or the right, silent beyond 25 m;
 if you replace those files, update the times in `src/audio.ts`. `water-step.mp3` holds seven steps out of `water-step_sspsurvival.mp3`,
 which the game does not load itself.
 
