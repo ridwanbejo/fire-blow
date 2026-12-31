@@ -236,7 +236,9 @@ for (const [kind, name] of Object.entries({ us: '556-us-rifle', ru: '762-ru-rifl
 
 const hands = await gripWeapon(io, pistol, grenades, rifles)
 
-const police = await io.read(join(src, 'characters/fps/police-animated.glb'))
+// The characters with the faces and clothes of the reference pictures. Their picture is a quarter higher than wide: the face has its own place under the rest.
+const PAINTED = 2560
+const police = await io.read(join(src, 'characters/painted/police-animated.glb'))
 const rest = readRest(police)
 for (const a of police.getRoot().listAnimations()) drop(a)
 for (const name of CLIPS) retarget(police, rest, name)
@@ -244,7 +246,7 @@ for (const name of CLIPS) retarget(police, rest, name)
 for (const m of police.getRoot().listMaterials()) m.setAlphaMode('OPAQUE').setMetallicFactor(0).setRoughnessFactor(0.85)
 await cleanArmNormals(police)
 await replaceHands(police, hands, { scale: 1.8 / 0.896, turn: 0, cut: { Left: 0.03, Right: 0.01 } })
-await shrink(police, 0.12, 2048)
+await shrink(police, 0.12, PAINTED)
 addLowDetail(police)
 await io.write(join(out, 'police.glb'), police)
 
@@ -256,10 +258,10 @@ const RIGGED = {
   'rioter-2': { height: 0.894, cut: 0.022, shaded: true },
 }
 for (const [name, { height, cut, shaded }] of Object.entries(RIGGED)) {
-  const character = await io.read(join(src, `characters/fps/${name}-animated.glb`))
+  const character = await io.read(join(src, `characters/painted/${name}-animated.glb`))
   for (const a of character.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) drop(a)
   await replaceHands(character, hands, { scale: 1.8 / height, turn: Math.PI, cut: { Left: cut, Right: cut }, shaded })
-  await shrink(character, 0.09, 2048)
+  await shrink(character, 0.09, PAINTED)
   addLowDetail(character)
   await io.write(join(out, `${name}.glb`), character)
 }
