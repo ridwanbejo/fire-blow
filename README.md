@@ -25,8 +25,9 @@ Open the address it prints. Esc pauses and frees the mouse.
 | G | hand grenade: hold to get it ready, let go to throw |
 | T | smoke grenade: hold to get it ready, let go to throw |
 | F | flash grenade: hold to get it ready, let go to throw |
+| Q | use the medical kit |
 | E | pick up ammo or a gun |
-| H | open or close the shop; while it is open 1 to 9 buy what the pictures show |
+| H | open or close the shop; while it is open 1 to 9 and 0 buy what the pictures show |
 | Mouse wheel | scroll the event log |
 | V | camera: third person / first person |
 
@@ -52,8 +53,10 @@ Open the address it prints. Esc pauses and frees the mouse.
 - In the ranking, Scores counts how many others a fighter killed, Headshots every shot that
   hit a living opponent's head, and Kills how often that fighter was killed.
 - A headshot earns 200 USD and a kill 400 USD, so a deadly headshot 600 USD.
-- The shop sells the guns, 34 rounds for the pistol (100 USD), 60 for both rifles (300 USD), 10 for sniper rifles (400 USD), hand and smoke grenades (250 USD) and flash grenades (300 USD) (`AMMO`, `GRENADES` in `src/weapons.ts`). The USD column shows the money left.
-- Its pictures are in `public/shop`, rendered from the game's own models.
+- The shop sells the guns, 34 rounds for the pistol (100 USD), 60 for both rifles (300 USD), 10 for sniper rifles (400 USD), hand and smoke grenades (250 USD), flash grenades (300 USD) and medical kits (1000 USD) (`AMMO`, `GRENADES`, `MEDKIT` in `src/weapons.ts`). The USD column shows the money left.
+- Its pictures are in `public/shop`, rendered from the game's own models. Only the medical kit has no model in the game.
+- A medical kit gives back 50 health, up to 100, as soon as Q is pressed. One can carry one, buy another after using it, and keeps it when killed.
+  Computer players with 50 health or less buy and use one while no enemy is in sight (`MEDKIT`).
 - Nobody carries more than 200 rounds for the pistol, 240 for rifles and 40 for sniper rifles, loaded ones included (`capacity` in `src/weapons.ts`).
 - A hand grenade goes off 3.5 seconds after the key is let go, after a jump of 1.8 m. Everyone within 3 m loses 50 health, from there it falls
   to 10 at 8.5 m, and nobody further away is hurt. Whoever has chest or head behind something takes half, both nothing. It hurts its
@@ -133,8 +136,8 @@ shape of the weapon and stops if a finger goes more than 3 mm into it; `src/grip
 `scripts/desert.mjs` gives the desert maps their depth: uneven plaster, stains, window frames and shutters, roof beams, bare bricks,
 relief from the pictures, and shade in the corners. `scripts/tank.mjs` builds the water tanks. Trucks are left out of the maps until there is a proper car model. It also moves each staircase so that its platform does not hang over the steps.
 
-To add a character: rig it with the motions, put it in `characters/painted`, add it to `RIGGED` in `scripts/build-assets.mjs`, to `LOOKS` in `src/match.ts`, its size to `BUILDS` in
-`src/CharacterRig.ts`, its name to `src/Setup.tsx` and a picture to `public/menu`. Computer players get a random character of their side.
+To add a character: rig it with the motions, put it in `characters/painted`, add it to `RIGGED` in `scripts/build-assets.mjs`, to `LOOKS` and `NAMES` in `src/match.ts`, its size to `BUILDS` in
+`src/CharacterRig.ts` and a picture to `public/menu`. Computer players get a random character of their side.
 
 To add a motion, put its FBX in `characters/fps/motion` and its name in `CLIPS` in `scripts/build-assets.mjs`.
 

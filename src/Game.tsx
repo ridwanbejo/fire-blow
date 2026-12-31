@@ -34,12 +34,12 @@ const LOG_LINES = 200 // the event log forgets older ones
 const ARM_LENGTH = 1.8 // how close one must be to pick something up
 const UP = new Vector3(0, 1, 0)
 const SUN = new Vector3(6, 12, 5).multiplyScalar(2)
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', ...Array.from({ length: 9 }, (_, i) => `Digit${i + 1}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
 
 const THROWS: Record<string, GrenadeKind> = { KeyG: 'hand', KeyT: 'smoke', KeyF: 'flash' }
-/** The shop, in the order of its number keys. */
-export const GOODS: ({ ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind })[] = [{ ammo: 'pistol' }, { grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }, { gun: 'us' }, { gun: 'ru' }, { ammo: 'rifle' }, { gun: 'sniper' }, { ammo: 'sniper' }]
-const buy = (you: Fighter, good: (typeof GOODS)[number]) => ('ammo' in good ? you.buyAmmo(good.ammo) : 'gun' in good ? you.buyGun(good.gun) : you.buyGrenade(good.grenade))
+/** The shop, in the order of its number keys, 0 last. */
+export const GOODS: ({ ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind } | { medkits: number })[] = [{ ammo: 'pistol' }, { grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }, { gun: 'us' }, { gun: 'ru' }, { ammo: 'rifle' }, { gun: 'sniper' }, { ammo: 'sniper' }, { medkits: 1 }]
+const buy = (you: Fighter, good: (typeof GOODS)[number]) => ('ammo' in good ? you.buyAmmo(good.ammo) : 'gun' in good ? you.buyGun(good.gun) : 'medkits' in good ? you.buyMedkit() : you.buyGrenade(good.grenade))
 
 /** A line of the event log: plain words, and words in the colour of a side. */
 export interface Line {
@@ -62,6 +62,7 @@ export interface View {
   /** How many more rounds of each kind fit. */
   room: Record<AmmoKind, number>
   grenades: Record<GrenadeKind, number>
+  medkits: number
   scoped: boolean
   standings: Standing[]
   log: Line[]
@@ -281,6 +282,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     you.rig.leftHanded = settings.arm === 'left'
     if (training) {
       you.guns = [...GUN_KINDS]
+      you.medkits = Infinity
       you.enter(you.position) // loads them
     }
     const flags = settings.match === 'flags' ? placeFlags(arena.starts, (near) => arena.nav.nearest(near)) : []
@@ -400,7 +402,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         g.shop = !g.shop
         g.nextView = 0
       }
-      const digit = e.code.startsWith('Digit') ? Number(e.code.at(-1)) - 1 : -1
+      const digit = e.code.startsWith('Digit') ? (Number(e.code.at(-1)) + 9) % 10 : -1
       if (digit >= 0 && (g.shop ? buy(g.you, GOODS[digit]) : g.you.equip(GUN_KINDS[digit]))) {
         sfx.magazineIn()
         g.scoped = false
@@ -412,6 +414,10 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         g.scoped = false
       }
       if (e.code === 'KeyR') g.you.reload()
+      if (e.code === 'KeyQ' && g.you.useMedkit()) {
+        sfx.bandage()
+        g.nextView = 0
+      }
       if (e.code === 'KeyB' && g.you.weapon.modes.length > 1) {
         g.you.mode = (g.you.mode + 1) % g.you.weapon.modes.length
         sfx.magazineOut()
@@ -839,6 +845,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         room: { pistol: you.room('pistol'), rifle: you.room('rifle'), sniper: you.room('sniper') },
         scoped: g.scoped,
         grenades: { ...you.grenades },
+        medkits: you.medkits,
         standings: rank(g.fighters.map(copy), settings.match),
         log: g.log,
         flags: g.flags.map(({ letter, owner, hold }) => ({ letter, owner, hold })),

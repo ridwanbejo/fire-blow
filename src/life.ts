@@ -19,6 +19,10 @@ export class Life {
     if (this.dead) this.respawnIn = this.wait
   }
 
+  heal(health: number) {
+    if (!this.dead) this.health = Math.min(100, this.health + health)
+  }
+
   /** Returns true on the frame the character comes back. */
   tick(dt: number) {
     if (!this.dead) return false

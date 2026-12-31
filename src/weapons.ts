@@ -97,6 +97,9 @@ export const FLASH = {
   ears: { near: 4, seconds: 0.3 },
 }
 
+/** `max`: most one can carry. `health`: how much it gives back. */
+export const MEDKIT = { price: 1000, max: 1, health: 50 }
+
 /** What the shop and the limits need to know of all three. */
 export const GRENADES = { hand: GRENADE, smoke: SMOKE, flash: FLASH }
 

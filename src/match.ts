@@ -5,6 +5,7 @@ export type Character = 'police' | 'rioter'
 /** The characters of each side, named as their models. */
 export const LOOKS = { police: ['police', 'nl-police', 'za-police'], rioter: ['rioter', 'rioter-2'] } as const
 export type Look = (typeof LOOKS)[Character][number]
+export const NAMES: Record<Look, string> = { police: 'Slamet', 'nl-police': 'Jeroen', 'za-police': 'Lethabo', rioter: 'Hoodie Guy', 'rioter-2': 'Clown Man' }
 
 /** How well the computer plays. Damage is the same at every level. */
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
@@ -59,21 +60,26 @@ export interface Standing {
   spent: number
 }
 
-const NAMES: Record<Character, string> = { police: 'Police', rioter: 'Rioter' }
 const other = (character: Character): Character => (character === 'police' ? 'rioter' : 'police')
 
 /** Who takes part, before the match has begun. */
 export type Entrant = Pick<Standing, 'name' | 'character' | 'team' | 'funds'> & { look: Look }
 
-/** Everyone in the match, the player first. Each computer is a random character of its side. */
+/** Everyone in the match, the player first. Each computer is a random character of its side; those with the same one are numbered. */
 export function roster({ character, look, mode, count, funds }: Settings): Entrant[] {
-  const numbers = { police: 0, rioter: 0 }
-  const computer = (character: Character, team: number) => ({ name: `${NAMES[character]} ${++numbers[character]}`, character, look: LOOKS[character][Math.floor(Math.random() * LOOKS[character].length)], team, funds })
+  const computer = (character: Character, team: number): Entrant => {
+    const look = LOOKS[character][Math.floor(Math.random() * LOOKS[character].length)]
+    return { name: NAMES[look], character, look, team, funds }
+  }
+  const numbered = (who: Entrant, _: number, all: Entrant[]) => {
+    const same = all.filter((w) => w.look === who.look)
+    return same.length > 1 ? { ...who, name: `${who.name} ${same.indexOf(who) + 1}` } : who
+  }
   const you = { name: 'You', character, look, team: 0, funds }
   if (mode === 'team') {
-    return [you, ...Array.from({ length: count - 1 }, () => computer(character, 0)), ...Array.from({ length: count }, () => computer(other(character), 1))]
+    return [you, ...[...Array.from({ length: count - 1 }, () => computer(character, 0)), ...Array.from({ length: count }, () => computer(other(character), 1))].map(numbered)]
   }
-  return [you, ...Array.from({ length: count }, (_, i) => computer(i % 2 ? character : other(character), i + 1))]
+  return [you, ...Array.from({ length: count }, (_, i) => computer(i % 2 ? character : other(character), i + 1)).map(numbered)]
 }
 
 /** USD in hand: those of the start, 200 for a headshot and 400 for a kill, so 600 for a deadly headshot, less what the shop took. */

@@ -8,7 +8,7 @@ import type { Flag } from './flags.ts'
 import { Life } from './life.ts'
 import { type Character, type Entrant, type Standing, money } from './match.ts'
 import type { Spot } from './nav.ts'
-import { AMMO, type AmmoKind, GRENADES, GUNS, type GrenadeKind, type GunKind, type Weapon } from './weapons.ts'
+import { AMMO, type AmmoKind, GRENADES, GUNS, type GrenadeKind, type GunKind, MEDKIT, type Weapon } from './weapons.ts'
 
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
@@ -54,6 +54,7 @@ export class Fighter implements Standing {
   crouching = false
   /** Grenades in the bag. */
   grenades: Record<GrenadeKind, number> = { hand: 0, smoke: 0, flash: 0 }
+  medkits = 0
   /** The one in the hand, ready to be thrown. */
   inHand?: GrenadeKind
   /** Where the computer throws it. */
@@ -213,6 +214,22 @@ export class Fighter implements Standing {
     if (this.life.dead || money(this) < price || this.grenades[kind] >= max) return false
     this.spent += price
     this.grenades[kind]++
+    return true
+  }
+
+  /** Buys a medical kit if there is money and room for it, and returns whether it did. */
+  buyMedkit() {
+    if (this.life.dead || money(this) < MEDKIT.price || this.medkits >= MEDKIT.max) return false
+    this.spent += MEDKIT.price
+    this.medkits++
+    return true
+  }
+
+  /** Uses up a medical kit, unless there is none or nothing to heal. */
+  useMedkit() {
+    if (this.life.dead || this.medkits === 0 || this.health === 100) return false
+    this.medkits--
+    this.life.heal(MEDKIT.health)
     return true
   }
 

@@ -800,7 +800,7 @@ button {
 .shop {
   position: fixed;
   left: 24px;
-  top: min(250px, 100vh - 470px);
+  top: min(300px, 100vh - 500px);
   padding: 10px 14px 14px;
   background: #0b0a09e8;
   line-height: 1.2;
@@ -817,7 +817,7 @@ button {
 
 .shop ul {
   display: grid;
-  grid-template-columns: repeat(3, 168px);
+  grid-template-columns: repeat(4, 168px);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -1016,7 +1016,7 @@ button {
 }
 
 .results header {
-  flex: 1 1 380px;
+  flex: 1 1 330px;
 }
 
 .results header > p {
@@ -1027,13 +1027,18 @@ button {
 
 .results h1 {
   font-size: clamp(48px, min(15vh, 8vw), 150px);
-  white-space: nowrap;
+}
+
+/* A name such as Hoodie Guy 12 still fits beside the table. */
+.results h1.long {
+  font-size: clamp(40px, min(11vh, 4.2vw), 96px);
 }
 
 /* A rubber stamp: worn ink, slammed on the page 0.65 s after the results open. */
 .stamp {
   --ink: var(--bone);
   width: fit-content;
+  white-space: nowrap;
   margin: 3vh 0 5vh;
   padding: 0.1em 0.2em 0.12em;
   border: 0.07em solid;
@@ -1064,9 +1069,10 @@ button {
 
 /* The top scorer's: smaller, tilted the other way, 0.6 s later. */
 .stamp.top {
-  margin: -1vh 0 0 1.2em;
+  margin: -1vh 0 0 0.4em;
+  mask-position: 120px 210px; /* the wear spares the small print */
   text-transform: uppercase;
-  font-size: clamp(32px, min(8vh, 4.5vw), 76px);
+  font-size: clamp(32px, min(8vh, 4vw), 76px);
   rotate: 4deg;
   animation-delay: 1.05s;
 }

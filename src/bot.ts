@@ -5,7 +5,7 @@ import { type Flag, REACH, safe } from './flags.ts'
 import type { Difficulty } from './match.ts'
 import { RUN, WALK } from './locomotion.ts'
 import type { Spot, Step } from './nav.ts'
-import { type AmmoKind, FLASH, GRENADE, GRENADES, GUNS, type GrenadeKind, type GunKind, SMOKE, speedWith } from './weapons.ts'
+import { type AmmoKind, FLASH, GRENADE, GRENADES, GUNS, type GrenadeKind, type GunKind, MEDKIT, SMOKE, speedWith } from './weapons.ts'
 
 const { randFloat, randFloatSpread } = MathUtils
 const UP = new Vector3(0, 1, 0)
@@ -167,6 +167,10 @@ export class Bot {
       const { saving } = this
       const done = isGun(saving) ? me.buyGun(saving) || me.guns.includes(saving) : me.buyGrenade(saving) || me.grenades[saving] >= GRENADES[saving].max
       if (done) this.saving = this.wish()
+    }
+    if (!seen && me.health <= 100 - MEDKIT.health) {
+      me.buyMedkit()
+      me.useMedkit()
     }
     this.chooseGun()
     me.hunting = this.target

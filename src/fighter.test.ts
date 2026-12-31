@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Fighter } from './fighter.ts'
+import { Life } from './life.ts'
 import { FLASH, GUNS, flashSeconds } from './weapons.ts'
 
 /** A fighter without a body. */
@@ -62,4 +63,18 @@ test('a flash blinds less from further away and from behind', () => {
   assert.equal(flashSeconds(7, 0), 0.875)
   assert.ok(Math.abs(flashSeconds(7, -1) - 0.2625) < 1e-9)
   assert.equal(flashSeconds(FLASH.radius, 1), 0)
+})
+
+test('one medical kit at a time, for 50 health at most up to 100', () => {
+  const me = Object.assign(armed(5), { medkits: 0, life: new Life(5) }) // $2000
+  assert.ok(me.buyMedkit() && !me.buyMedkit())
+  assert.ok(!me.useMedkit()) // not wasted on the healthy
+  me.life.hurt(80)
+  assert.ok(me.useMedkit() && !me.useMedkit())
+  assert.equal(me.health - 70, 0)
+  assert.ok(me.buyMedkit() && me.useMedkit() && !me.buyMedkit()) // out of money
+  assert.deepEqual([me.health, me.spent], [100, 2000])
+  me.medkits = 1
+  me.life.hurt(100)
+  assert.ok(!me.useMedkit() && me.life.dead)
 })

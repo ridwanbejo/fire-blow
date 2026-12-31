@@ -55,12 +55,32 @@ function report(context: AudioContext, { crack, thump, low, echo }: { crack: num
   return buffer
 }
 
+/** A dressing torn from its wrapping, in two pulls. There is no recording of one. */
+function tear(context: AudioContext) {
+  const { sampleRate } = context
+  const buffer = context.createBuffer(1, 0.75 * sampleRate, sampleRate)
+  const wave = buffer.getChannelData(0)
+  let low = 0
+  let grain = 0
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / sampleRate
+    const noise = 2 * Math.random() - 1
+    low += (noise - low) * 0.35
+    if (Math.random() < 260 / sampleRate) grain = 0.4 + 0.6 * Math.random() // threads that snap one by one
+    grain *= 1 - 220 / sampleRate
+    const pull = (from: number, long: number) => (t > from && t < from + long ? Math.sin((Math.PI * (t - from)) / long) : 0)
+    wave[i] = (noise - low) * (0.12 + grain) * (0.7 * pull(0, 0.28) + pull(0.36, 0.38))
+  }
+  return buffer
+}
+
 const NAMES = ['jump-landing', 'pistol-reload', 'pistol-shot', 'running', 'walk', 'water-step'] as const
 type Sound = (typeof NAMES)[number]
 
 const context = new AudioContext()
 const boom = rumble(context)
 const leak = hiss(context)
+const dressing = tear(context)
 const shots = {
   us: report(context, { crack: 3, thump: 1.4, low: 75, echo: 0.12 }),
   ru: report(context, { crack: 2.2, thump: 2.6, low: 52, echo: 0.16 }),
@@ -172,6 +192,14 @@ export const sfx = {
       tone.start(now)
       tone.stop(now + seconds)
     }
+  },
+  bandage() {
+    const source = context.createBufferSource()
+    source.buffer = dressing
+    const gain = context.createGain()
+    gain.gain.value = 0.5
+    source.connect(gain).connect(ears)
+    source.start()
   },
   // The reload recording holds two clicks: magazine out, then magazine in.
   magazineOut: () => play('pistol-reload', 1.2, 0.1, 0.17),

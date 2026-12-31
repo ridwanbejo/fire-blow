@@ -6,7 +6,7 @@ import { GOODS, type Line, MapGame, TrainingGame, type View } from './Game.tsx'
 import { holdsAll } from './flags.ts'
 import { type Character, type Settings, type Standing, money, rank, roster, winningTeam } from './match.ts'
 import { Choices } from './Menu.tsx'
-import { AMMO, GRENADES, GUNS, GUN_KINDS, type GrenadeKind } from './weapons.ts'
+import { AMMO, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, MEDKIT } from './weapons.ts'
 
 const CONTROLS = [
   ['W A S D', 'move'],
@@ -22,6 +22,7 @@ const CONTROLS = [
   ['G', 'hand grenade (hold, let go to throw)'],
   ['T', 'smoke grenade (hold, let go to throw)'],
   ['F', 'flash grenade (hold, let go to throw)'],
+  ['Q', 'use the medical kit'],
   ['E', 'pick up ammo or a gun'],
   ['H', 'open / close the shop'],
   ['V', 'third person / first person'],
@@ -87,7 +88,7 @@ const amount = (n: number) => (n === Infinity ? '∞' : n)
 const mode = (shots: number) => (shots === Infinity ? 'full auto' : shots > 1 ? `${shots}-round burst` : 'single')
 
 /** A picture of everything for sale. The mouse aims, so things are bought with number keys. */
-function Shop({ view: { you, guns, room, grenades } }: { view: View }) {
+function Shop({ view: { you, guns, room, grenades, medkits } }: { view: View }) {
   const goods = GOODS.map((good) => {
     if ('ammo' in good) {
       const { name, rounds, price, capacity } = AMMO[good.ammo]
@@ -96,6 +97,10 @@ function Shop({ view: { you, guns, room, grenades } }: { view: View }) {
     if ('gun' in good) {
       const { name, magazine, reserve, price } = GUNS[good.gun]
       return { name, picture: `${good.gun}-rifle`, amount: `${magazine} + ${reserve} rounds`, price, full: guns.some(({ kind }) => kind === good.gun) && 'You have one' }
+    }
+    if ('medkits' in good) {
+      const { price, max, health } = MEDKIT
+      return { name: 'Medical kit', picture: 'medical-kit', amount: `+${health} health`, price, full: medkits >= max && 'You have one' }
     }
     const { max, price } = GRENADES[good.grenade]
     const has = grenades[good.grenade]
@@ -109,7 +114,7 @@ function Shop({ view: { you, guns, room, grenades } }: { view: View }) {
       <ul>
         {goods.map(({ name, picture, amount, price, full }, i) => (
           <li key={name} className={full || money(you) < price ? 'out' : ''}>
-            <kbd>{i + 1}</kbd>
+            <kbd>{(i + 1) % 10}</kbd>
             <img src={`/shop/${picture}.webp`} alt="" />
             <h3>{name}</h3>
             <p>{full || amount}</p>
@@ -156,6 +161,17 @@ const Log = memo(function Log({ lines }: { lines: Line[] }) {
   )
 })
 
+/** The screen turns red for a moment whenever health is lost, not when it comes back. */
+function Hurt({ health }: { health: number }) {
+  const [last, setLast] = useState(health)
+  const [hits, setHits] = useState(0)
+  if (health !== last) {
+    setLast(health)
+    if (health < last) setHits(hits + 1)
+  }
+  return hits > 0 && <div key={hits} className="hurt" />
+}
+
 /** One tile per flag in the colour of its team. It fills as the flag goes up. */
 function Flags({ view: { flags, atFlag, you }, sides }: { view: View; sides: Character[] }) {
   const here = flags.find((f) => f.letter === atFlag?.letter)
@@ -198,7 +214,7 @@ function Results({ view, settings, onAgain, onExit }: { view: View; settings: Se
     <div className="results">
       <header>
         <p>{holdsAll(view.flags) !== null ? 'All flags captured' : view.secondsLeft === 0 ? 'Time is up' : 'Match over'}</p>
-        <h1 className={`stamp ${side}`}>
+        <h1 className={`stamp ${side} ${who.length > 6 ? 'long' : ''}`}>
           {who} <small>{what}</small>
         </h1>
         {top.score > 0 && (
@@ -333,6 +349,10 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
                 </span>
               ))}
             </p>
+            <p className="ammo nades">
+              Medical kit: <b>{amount(view.medkits)}</b>
+              {view.medkits > 0 && view.you.health < 100 && <small>Q to use</small>}
+            </p>
             {training && <pre className="hud" ref={hud} />}
           </div>
           <canvas className="minimap" ref={minimap} width={400} height={400} role="img" aria-label="Minimap: police blue, enemies red" />
@@ -349,7 +369,7 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
           )}
           <Log lines={view.log} />
           {view.shop && <Shop view={view} />}
-          {view.you.health < 100 && <div key={view.you.health} className="hurt" />}
+          <Hurt health={view.you.health} />
           {view.canPick && (
             <p className="message take">
               <kbd>E</kbd> Take {view.canPick}

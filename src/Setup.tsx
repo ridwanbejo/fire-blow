@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { MAPS } from './maps.ts'
-import { type Character, FLAG_RESPAWN, FUNDS, LOOKS, type Look, RESPAWNS, type Settings } from './match.ts'
+import { type Character, FLAG_RESPAWN, FUNDS, LOOKS, type Look, NAMES, RESPAWNS, type Settings } from './match.ts'
 import { Screen } from './Menu.tsx'
 
 const DEFAULTS: Settings = { character: 'police', look: 'police', minutes: 5, match: 'ranking', respawn: 5, mode: 'team', arm: 'right', difficulty: 'medium', count: 4, funds: FUNDS[0], map: MAPS[0] }
@@ -11,7 +11,6 @@ const ABOUT: Record<Settings['match'], string> = {
   flags: 'Like ranking, in teams. Most flags wins, all five at once.',
 }
 
-const LOOK_NAMES: Record<Look, string> = { police: 'Police', 'nl-police': 'NL police', 'za-police': 'ZA police', rioter: 'Rioter 1', 'rioter-2': 'Rioter 2' }
 
 function Choice<T extends string | number>({ label, about, className, value, options, off, onChange }: { label: string; about?: string; className?: string; value: T; options: [T, ReactNode][]; off?: (option: T) => boolean; onChange: (value: T) => void }) {
   return (
@@ -51,7 +50,7 @@ export function Setup({ last, onBegin, onBack }: { last?: Settings; onBegin: (se
             className="character"
             value={look}
             onChange={(look) => set({ look })}
-            options={LOOKS[character].map((look) => [look, <><img src={`/menu/${look}.webp`} alt="" />{LOOK_NAMES[look]}</>])}
+            options={LOOKS[character].map((look) => [look, <><img src={`/menu/${look}.webp`} alt="" />{NAMES[look]}</>])}
           />
         </section>
         <section className="rules">

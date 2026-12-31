@@ -34,9 +34,9 @@ export const CREDITS: Record<string, Credit[]> = {
   ],
   // Only what the files themselves say. Sound credits are the names in the original file names.
   Assets: [
-    { name: 'Police', role: '3D model, exported from ComfyUI, repainted from a reference picture' },
-    { name: 'NL police, ZA police', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
-    { name: 'Rioter 1, Rioter 2', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
+    { name: 'Slamet', role: '3D model, exported from ComfyUI, repainted from a reference picture' },
+    { name: 'Jeroen, Lethabo', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
+    { name: 'Hoodie Guy, Clown Man', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
     // The licence asks for the title of the photo, so the real name of the pistol stays here.
     { name: '9mm Pistol', role: '3D model, exported from ComfyUI, after the photo "Glock 17" by Askild Antonsen (background removed, turned into 3D)', license: 'CC BY 2.0', url: 'https://commons.wikimedia.org/wiki/File:Glock_17_(6825676904)_%D0%B1%D0%B5%D0%B7_%D1%84%D0%BE%D0%BD%D0%B0.jpg' },
     { name: 'Smoke grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
