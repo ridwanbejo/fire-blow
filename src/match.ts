@@ -2,11 +2,17 @@ import { type Flag, holdsAll } from './flags.ts'
 
 export type Character = 'police' | 'rioter'
 
+/** The characters of each side, named as their models. */
+export const LOOKS = { police: ['police', 'nl-police', 'za-police'], rioter: ['rioter', 'rioter-2'] } as const
+export type Look = (typeof LOOKS)[Character][number]
+
 /** How well the computer plays. Damage is the same at every level. */
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
 
 export interface Settings {
   character: Character
+  /** Which of that side's characters the player is. */
+  look: Look
   /** Infinity for the training ground. */
   minutes: number
   /** Deathmatch: the dead stay dead. Ranking: they come back. Flags: like ranking, but having every flag wins at once. */
@@ -20,14 +26,17 @@ export interface Settings {
   difficulty: Difficulty
   /** Opponents, 1 to 12. A team has as many fighters, the player included. */
   count: number
+  /** USD everyone has when the match begins. */
+  funds: number
   map: string
 }
 
 /** Seconds between death and return under New game, and the least of them for capture the flag. */
 export const RESPAWNS = [5, 10, 30, 60, 90]
 export const FLAG_RESPAWN = 30
+export const FUNDS = [500, 1000, 2000]
 
-export const TRAINING: Settings = { character: 'police', minutes: Infinity, match: 'ranking', respawn: 5, mode: 'solo', arm: 'right', difficulty: 'medium', count: 1, map: 'training' }
+export const TRAINING: Settings = { character: 'police', look: 'police', minutes: Infinity, match: 'ranking', respawn: 5, mode: 'solo', arm: 'right', difficulty: 'medium', count: 1, funds: 0, map: 'training' }
 
 /** One line of the ranking. */
 export interface Standing {
@@ -44,6 +53,8 @@ export interface Standing {
   headshots: number
   /** How often this fighter was killed. */
   killed: number
+  /** USD at the start of the match. */
+  funds: number
   /** USD paid in the shop. */
   spent: number
 }
@@ -51,19 +62,22 @@ export interface Standing {
 const NAMES: Record<Character, string> = { police: 'Police', rioter: 'Rioter' }
 const other = (character: Character): Character => (character === 'police' ? 'rioter' : 'police')
 
-/** Everyone in the match, the player first. */
-export function roster({ character, mode, count }: Settings): Pick<Standing, 'name' | 'character' | 'team'>[] {
+/** Who takes part, before the match has begun. */
+export type Entrant = Pick<Standing, 'name' | 'character' | 'team' | 'funds'> & { look: Look }
+
+/** Everyone in the match, the player first. Each computer is a random character of its side. */
+export function roster({ character, look, mode, count, funds }: Settings): Entrant[] {
   const numbers = { police: 0, rioter: 0 }
-  const computer = (character: Character, team: number) => ({ name: `${NAMES[character]} ${++numbers[character]}`, character, team })
-  const you = { name: 'You', character, team: 0 }
+  const computer = (character: Character, team: number) => ({ name: `${NAMES[character]} ${++numbers[character]}`, character, look: LOOKS[character][Math.floor(Math.random() * LOOKS[character].length)], team, funds })
+  const you = { name: 'You', character, look, team: 0, funds }
   if (mode === 'team') {
     return [you, ...Array.from({ length: count - 1 }, () => computer(character, 0)), ...Array.from({ length: count }, () => computer(other(character), 1))]
   }
   return [you, ...Array.from({ length: count }, (_, i) => computer(i % 2 ? character : other(character), i + 1))]
 }
 
-/** USD in hand: 200 for a headshot and 400 for a kill, so 600 for a deadly headshot, less what the shop took. */
-export const money = ({ headshots, score, spent }: Standing) => 200 * headshots + 400 * score - spent
+/** USD in hand: those of the start, 200 for a headshot and 400 for a kill, so 600 for a deadly headshot, less what the shop took. */
+export const money = ({ funds, headshots, score, spent }: Standing) => funds + 200 * headshots + 400 * score - spent
 
 /** Best first. In a deathmatch whoever is still standing comes before the dead. */
 export function rank<T extends Standing>(fighters: T[], match: Settings['match']): T[] {

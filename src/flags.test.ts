@@ -39,7 +39,7 @@ test('an unfinished try is undone, and nobody gets anywhere while both teams are
 
 test('most flags win over the score, all flags end the match at once', () => {
   const flags = place()
-  const fighters = [0, 1].map((team) => ({ name: '', character: 'police' as const, team, health: 100, respawnIn: 0, score: team * 5, headshots: 0, killed: 0, spent: 0 }))
+  const fighters = [0, 1].map((team) => ({ name: '', character: 'police' as const, team, health: 100, respawnIn: 0, score: team * 5, headshots: 0, killed: 0, funds: 0, spent: 0 }))
   assert.equal(decided(fighters, 'flags', flags), false)
   assert.equal(winningTeam(fighters, 'flags', flags), 1) // as many flags each: the score counts
   assert.equal(winningTeam(fighters, 'flags', [{ owner: 0 }, { owner: 0 }, { owner: 1 }, { owner: null }]), 0)

@@ -214,7 +214,7 @@ button {
 .setup form {
   box-sizing: border-box;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden auto;
   display: grid;
   grid-template:
     'title title title' auto
@@ -254,6 +254,7 @@ button {
 }
 
 .choice input[type='radio'] {
+  pointer-events: none;
   position: absolute;
   opacity: 0;
 }
@@ -291,8 +292,16 @@ button {
   outline-offset: 4px;
 }
 
-.character {
+.side {
   grid-area: character;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.character {
+  flex: 1;
   display: flex;
   min-height: 0;
 }
@@ -310,6 +319,7 @@ button {
 }
 
 .character label {
+  position: relative;
   flex: 1;
   min-width: 0;
 }
@@ -325,6 +335,7 @@ button {
 
 .character img {
   flex: 1;
+  pointer-events: none;
   min-height: 0;
   width: 128%;
   margin: 0 -14%;
@@ -332,6 +343,16 @@ button {
   object-position: 50% 0;
   filter: grayscale(1) brightness(0.32);
   transition: filter 0.2s;
+}
+
+/* Three abreast need more than their own width to be seen from head to toe. */
+.character:has(label:nth-child(3)) img {
+  width: 180%;
+  margin: 0 -40%;
+}
+
+.character label:has(:checked) {
+  z-index: 1;
 }
 
 .character label:hover img {
@@ -343,6 +364,8 @@ button {
 }
 
 .rules {
+  position: relative;
+  z-index: 1; /* above the outermost figure */
   grid-area: rules;
   display: flex;
   flex-direction: column;
@@ -350,8 +373,29 @@ button {
   gap: 10px;
 }
 
+.pair {
+  display: flex;
+  gap: 34px;
+}
+
 .count {
   display: grid;
+}
+
+@media (max-height: 800px) and (min-width: 1001px) {
+  .rules {
+    gap: 4px;
+  }
+
+  .rules .choice :is(legend, p, span) {
+    font-size: 15px;
+    line-height: 1.15;
+  }
+
+  .rules .choice label > span,
+  .rules output {
+    font-size: 20px;
+  }
 }
 
 .count input {
@@ -901,7 +945,7 @@ button {
 .message.take {
   inset: 66% 0 auto;
   color: var(--signal);
-  font-size: 24px;
+  font-size: 16px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }

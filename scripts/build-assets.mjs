@@ -248,12 +248,21 @@ await shrink(police, 0.12, 2048)
 addLowDetail(police)
 await io.write(join(out, 'police.glb'), police)
 
-const rioter = await io.read(join(src, 'characters/fps/rioter-animated.glb'))
-for (const a of rioter.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) drop(a)
-await replaceHands(rioter, hands, { scale: 1.8 / 0.888, turn: Math.PI, cut: { Left: 0.018, Right: 0.018 } })
-await shrink(rioter, 0.09, 2048)
-addLowDetail(rioter)
-await io.write(join(out, 'rioter.glb'), rioter)
+// These come rigged with the motions already on their own bones. `cut`: metres below the wrist bone where the new hand begins.
+const RIGGED = {
+  rioter: { height: 0.888, cut: 0.018 },
+  'nl-police': { height: 0.897, cut: 0.018 },
+  'za-police': { height: 0.897, cut: 0.018 },
+  'rioter-2': { height: 0.894, cut: 0.022, shaded: true },
+}
+for (const [name, { height, cut, shaded }] of Object.entries(RIGGED)) {
+  const character = await io.read(join(src, `characters/fps/${name}-animated.glb`))
+  for (const a of character.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) drop(a)
+  await replaceHands(character, hands, { scale: 1.8 / height, turn: Math.PI, cut: { Left: cut, Right: cut }, shaded })
+  await shrink(character, 0.09, 2048)
+  addLowDetail(character)
+  await io.write(join(out, `${name}.glb`), character)
+}
 
 const WALKABLE = /^(ground|path|floor|stairs|roof|steppingstone)/
 const SOFT = /^(bush|deadbush|reeds|grass|laundry)/

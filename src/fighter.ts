@@ -3,10 +3,10 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { MathUtils, type Object3D, Vector3 } from 'three'
 import type { Arena } from './arena.ts'
 import type { Hit } from './body.ts'
-import { CharacterRig, POLICE, RIOTER } from './CharacterRig.ts'
+import { CharacterRig } from './CharacterRig.ts'
 import type { Flag } from './flags.ts'
 import { Life } from './life.ts'
-import { type Character, type Standing, money } from './match.ts'
+import { type Character, type Entrant, type Standing, money } from './match.ts'
 import type { Spot } from './nav.ts'
 import { AMMO, type AmmoKind, GRENADES, GUNS, type GrenadeKind, type GunKind, type Weapon } from './weapons.ts'
 
@@ -61,6 +61,7 @@ export class Fighter implements Standing {
   score = 0
   headshots = 0
   killed = 0
+  funds: number
   spent = 0
   /** Where the computer is taking this character, so that teammates can go elsewhere. */
   heading?: Spot
@@ -75,17 +76,18 @@ export class Fighter implements Standing {
   private unlimited: boolean
   private arena: Arena
 
-  constructor(who: Pick<Standing, 'name' | 'character' | 'team'>, model: GLTF, guns: Record<GunKind, GLTF>, grenades: Record<GrenadeKind, GLTF>, arena: Arena, rules: { respawns: boolean; respawn: number; unlimited: boolean }) {
+  constructor(who: Entrant, model: GLTF, guns: Record<GunKind, GLTF>, grenades: Record<GrenadeKind, GLTF>, arena: Arena, rules: { respawns: boolean; respawn: number; unlimited: boolean }) {
     this.name = who.name
     this.character = who.character
     this.team = who.team
+    this.funds = who.funds
     this.arena = arena
     this.respawns = rules.respawns
     this.life = new Life(rules.respawn)
     this.unlimited = rules.unlimited
     if (rules.unlimited) this.grenades = { hand: Infinity, smoke: Infinity, flash: Infinity }
     // Loaded models are cached and shared, so every fighter works on a copy.
-    this.rig = new CharacterRig(clone(model.scene), model.animations, copies(guns), copies(grenades), who.character === 'police' ? POLICE : RIOTER)
+    this.rig = new CharacterRig(clone(model.scene), model.animations, copies(guns), copies(grenades), who.look)
   }
 
   get health() {

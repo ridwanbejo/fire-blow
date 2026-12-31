@@ -26,18 +26,19 @@ export const CREDITS: Record<string, Credit[]> = {
     { name: '@types/react', role: 'type definitions', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
     { name: '@types/react-dom', role: 'type definitions', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
     { name: '@types/three', role: 'type definitions', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
-    { name: 'Blender', role: 'rigging the rioter', url: 'https://www.blender.org/' },
+    { name: 'Blender', role: 'rigging the characters', url: 'https://www.blender.org/' },
     { name: 'ComfyUI', role: 'exporting the 3D models', url: 'https://www.comfy.org/' },
     { name: 'Claude Code', role: 'programming', url: 'https://claude.com/claude-code' },
   ],
   // Only what the files themselves say. Sound credits are the names in the original file names.
   Assets: [
     { name: 'Police', role: '3D model, exported from ComfyUI' },
-    { name: 'Rioter', role: '3D model, exported from ComfyUI' },
+    { name: 'NL police, ZA police', role: '3D models, exported from ComfyUI' },
+    { name: 'Rioter 1, Rioter 2', role: '3D models, exported from ComfyUI' },
     // The licence asks for the title of the photo, so the real name of the pistol stays here.
     { name: '9mm Pistol', role: '3D model, exported from ComfyUI, after the photo "Glock 17" by Askild Antonsen (background removed, turned into 3D)', license: 'CC BY 2.0', url: 'https://commons.wikimedia.org/wiki/File:Glock_17_(6825676904)_%D0%B1%D0%B5%D0%B7_%D1%84%D0%BE%D0%BD%D0%B0.jpg' },
-    { name: 'Smoke grenade', role: '3D model, exported from ComfyUI (repainted, markings removed)' },
-    { name: 'Flash grenade, US-556A2, Type-47, Scout .308', role: '3D models, exported from ComfyUI (repainted, markings removed)' },
+    { name: 'Smoke grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
+    { name: 'Flash grenade, US-556A2, Type-47, Scout .308', role: '3D models, exported from ComfyUI, after photos on Wikipedia (repainted, markings removed)' },
     { name: 'Hand grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
     { name: 'Hands', role: 'generic hands of @webxr-input-profiles/assets, by Amazon', license: 'MIT', url: 'https://github.com/immersive-web/webxr-input-profiles' },
     { name: 'tg_garden1, tg_garden2, tg_garden3', role: 'maps' },

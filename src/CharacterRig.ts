@@ -20,6 +20,7 @@ import {
 } from 'three'
 import { findBone } from './body.ts'
 import { BOLT, GRENADE_AT, GUN_SCALE, GUN_TURN, HOLD, handTurn, toGun } from './grip.ts'
+import type { Look } from './match.ts'
 import { reach, rotateWorld, setWorldQuaternion } from './ik.ts'
 import { CLIP_SPEED, FOOTFALLS, type LegClip, gait, legsFor, passed } from './locomotion.ts'
 import { GUN_KINDS, type GrenadeKind, type GunKind } from './weapons.ts'
@@ -86,8 +87,13 @@ interface Build {
   turn: number // rotation that makes the model face -Z
   ankle: number // ankle height of a planted foot, metres
 }
-export const POLICE: Build = { scale: 1.8 / 0.896, turn: 0, ankle: 0.136 }
-export const RIOTER: Build = { scale: 1.8 / 0.888, turn: Math.PI, ankle: 0.124 }
+const BUILDS: Record<Look, Build> = {
+  police: { scale: 1.8 / 0.896, turn: 0, ankle: 0.136 },
+  'nl-police': { scale: 1.8 / 0.897, turn: Math.PI, ankle: 0.123 },
+  'za-police': { scale: 1.8 / 0.897, turn: Math.PI, ankle: 0.123 },
+  rioter: { scale: 1.8 / 0.888, turn: Math.PI, ankle: 0.124 },
+  'rioter-2': { scale: 1.8 / 0.894, turn: Math.PI, ankle: 0.124 },
+}
 
 // Gun hand relative to the eye in first person, so hands and pistol stay in view.
 const FIRST_PERSON_HAND = new Vector3(0.045, -0.13, -0.38)
@@ -216,8 +222,8 @@ export class CharacterRig {
   private armature: Object3D
   private skin!: SkinnedMesh
 
-  constructor(model: Object3D, clips: AnimationClip[], guns: Record<GunKind, Object3D>, grenades: Record<GrenadeKind, Object3D>, build: Build) {
-    this.build = build
+  constructor(model: Object3D, clips: AnimationClip[], guns: Record<GunKind, Object3D>, grenades: Record<GrenadeKind, Object3D>, look: Look) {
+    const build = (this.build = BUILDS[look])
     this.root.add(this.mirror.add(model))
     model.scale.setScalar(build.scale)
     model.rotation.y = build.turn

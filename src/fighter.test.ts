@@ -7,7 +7,7 @@ import { FLASH, GUNS, flashSeconds } from './weapons.ts'
 function armed(score = 0) {
   const rig = { busy: false, throwing: false, swapping: false, equip() {}, shoot() {} }
   const set = { guns: ['pistol'], gun: 'pistol', loaded: { pistol: 17, us: 0, ru: 0, sniper: 0 }, reserves: { pistol: 34, rifle: 0, sniper: 0 }, grenades: { hand: 0, smoke: 0, flash: 0 } }
-  return Object.assign(Object.create(Fighter.prototype), set, { mode: 0, wait: 0, burst: 0, score, headshots: 0, spent: 0, life: { dead: false }, rig }) as Fighter
+  return Object.assign(Object.create(Fighter.prototype), set, { mode: 0, wait: 0, burst: 0, score, headshots: 0, funds: 0, spent: 0, life: { dead: false }, rig }) as Fighter
 }
 /** Shots in one second with the trigger held for `held` seconds. */
 function shots(me: Fighter, held: number) {

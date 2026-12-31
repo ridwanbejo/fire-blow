@@ -4,7 +4,7 @@ import { BackSide, LinearFilter, type Mesh, SRGBColorSpace, TextureLoader } from
 import { sfx, unlockAudio } from './audio.ts'
 import { GOODS, type Line, MapGame, TrainingGame, type View } from './Game.tsx'
 import { holdsAll } from './flags.ts'
-import { type Character, type Settings, type Standing, money, rank, winningTeam } from './match.ts'
+import { type Character, type Settings, type Standing, money, rank, roster, winningTeam } from './match.ts'
 import { Choices } from './Menu.tsx'
 import { AMMO, GRENADES, GUNS, GUN_KINDS, type GrenadeKind } from './weapons.ts'
 
@@ -59,7 +59,7 @@ function Ranking({ standings, champion }: { standings: Standing[]; champion?: bo
           <th title="Others this player killed">Scores</th>
           <th title="Shots that hit an opponent's head">Headshots</th>
           <th title="Times this player was killed">Kills</th>
-          <th title="200 USD for a headshot, 400 USD for a kill, less what you bought">USD</th>
+          <th title="The money at the start, 200 USD for a headshot, 400 USD for a kill, less what you bought">USD</th>
         </tr>
       </thead>
       <tbody>
@@ -246,6 +246,7 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
   const [played, setPlayed] = useState(false)
   const [problem, setProblem] = useState('')
   const [view, setView] = useState<View>()
+  const [entrants] = useState(() => roster(settings))
   const training = settings.minutes === Infinity
   const loaded = view !== undefined
   const over = view?.over ?? false
@@ -279,7 +280,7 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
       // Chrome refuses for about a second after Esc.
       () => setProblem('The browser did not capture the mouse. Wait a second and click again.'),
     )
-  const props = { settings, hud, minimap, glare, onView: setView }
+  const props = { settings, entrants, hud, minimap, glare, onView: setView }
   const minutes = view && `${Math.floor(view.secondsLeft / 60)}:${String(view.secondsLeft % 60).padStart(2, '0')}`
 
   return (

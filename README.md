@@ -1,6 +1,6 @@
 # Fire Blow
 
-- **New game**: police or enemy, 2/5/10/15 minutes, deathmatch, ranking or capture flag, solo or team, easy to expert,
+- **New game**: police (three characters) or enemy (two), $500/$1000/$2000 to start with, 2/5/10/15 minutes, deathmatch, ranking or capture flag, solo or team, easy to expert,
   up to 12 opponents,
   on one of the maps in `src/maps.ts`.
 - **Training ground**: a plain 25 m x 25 m map with one rioter, no timer and unlimited ammo.
@@ -100,7 +100,8 @@ Open the address it prints. Esc pauses and frees the mouse.
 ## Memory
 
 - Only colour textures keep their full size, the build script halves the rest and thins out the ground.
-- A map is freed when its match ends. While developing (`npm run dev`) some memory stays until you reload the page; the built game (`npm run build`, `npx vite preview`) frees it.
+- Only the characters that take part in a match are loaded.
+- Characters and map are freed when the match ends. While developing (`npm run dev`) some memory stays until you reload the page; the built game (`npm run build`, `npx vite preview`) frees it.
 - Characters outside the view are not drawn, and only the three closest within 8 m get full detail.
 
 ## Adding a map
@@ -124,12 +125,15 @@ if you replace those files, update the times in `src/audio.ts`. `water-step.mp3`
 which the game does not load itself.
 
 `npm run assets -- /path/to/Released` rebuilds `public/models` and `public/maps` from the original files, which it only reads.
-It needs the rigged `police-animated.glb` and `rioter-animated.glb` in `characters/fps`,
+It needs the rigged `police-animated.glb`, `rioter-animated.glb`, `nl-police-animated.glb`, `za-police-animated.glb` and `rioter-2-animated.glb` in `characters/fps`,
 and the map files in `maps`.
-It also replaces the hands of both characters, whose fingers cannot move, with hands that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and the bolt. `scripts/hands.mjs` checks the hands against the
+It also replaces the hands of all characters, whose fingers cannot move, with hands that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and the bolt. `scripts/hands.mjs` checks the hands against the
 shape of the weapon and stops if a finger goes more than 3 mm into it; `src/grip.ts` sets where the hands go.
 `scripts/desert.mjs` gives the desert maps their depth: uneven plaster, stains, window frames and shutters, roof beams, bare bricks,
 relief from the pictures, and shade in the corners. `scripts/tank.mjs` builds the water tanks. Trucks are left out of the maps until there is a proper car model. It also moves each staircase so that its platform does not hang over the steps.
+
+To add a character: rig it with the motions, add it to `RIGGED` in `scripts/build-assets.mjs`, to `LOOKS` in `src/match.ts`, its size to `BUILDS` in
+`src/CharacterRig.ts`, its name to `src/Setup.tsx` and a picture to `public/menu`. Computer players get a random character of their side.
 
 To add a motion, put its FBX in `characters/fps/motion` and its name in `CLIPS` in `scripts/build-assets.mjs`.
 

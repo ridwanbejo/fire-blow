@@ -229,11 +229,28 @@ async function grippingHand(io, gun, side, solids, grip) {
   return { vertices, index }
 }
 
+/** Gives the dark brown pixels in a triangle of a texture the colour of the skin. */
+function lighten({ data, info }, uvs, skin) {
+  const [a, b, c] = uvs.map(([u, v]) => new THREE.Vector3(u * info.width, v * info.height, 0))
+  const box = new THREE.Box3().setFromPoints([a, b, c]).expandByScalar(1)
+  const bary = new THREE.Vector3()
+  for (let y = Math.floor(box.min.y); y <= box.max.y; y++) {
+    for (let x = Math.floor(box.min.x); x <= box.max.x; x++) {
+      if (!THREE.Triangle.getBarycoord(new THREE.Vector3(x + 0.5, y + 0.5, 0), a, b, c, bary) || Math.min(...bary) < -0.2) continue
+      const i = (y * info.width + x) * 3
+      if (data[i] <= 1.3 * data[i + 2]) continue // the sleeve
+      const share = 1 - smoothstep(data[i] / skin[0], 0.5, 0.85)
+      for (let k = 0; k < 3; k++) data[i + k] += (skin[k] - data[i + k]) * share
+    }
+  }
+}
+
 /**
  * Replaces both hands of a character by `hands`, for one of `scale` metres per unit that is turned by `turn` in the game.
  * `cut` is how many metres below each wrist bone the old arm ends.
+ * `shaded` is for a texture with a dark shadow on the skin inside the cuffs, which would look dirty in first person.
  */
-export async function replaceHands(doc, hands, { scale, turn, cut }) {
+export async function replaceHands(doc, hands, { scale, turn, cut, shaded }) {
   const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0]
   const skin = doc.getRoot().listSkins()[0]
   const names = skin.listJoints().map((j) => j.getName().replace(':', ''))
@@ -254,6 +271,7 @@ export async function replaceHands(doc, hands, { scale, turn, cut }) {
   let index = Array.from(prim.getIndices().getArray())
   const added = []
   let uv
+  let skinColour
 
   for (const side of ['Right', 'Left']) {
     const bone = names.indexOf(`mixamorig${side}Hand`)
@@ -270,9 +288,17 @@ export async function replaceHands(doc, hands, { scale, turn, cut }) {
         .filter((v) => depth(v.at) > end && depth(v.at) < end + 0.02)
         .map((v) => ({ uv: v.uv, rgb: colour(v.uv) }))
         .filter(({ rgb: [r, , b] }) => r > 110 && r > 1.3 * b) // no sleeve or glove
-      const median = [0, 1, 2].map((k) => ring.map((v) => v.rgb[k]).sort((a, b) => a - b)[ring.length >> 1])
+      const median = (skinColour = [0, 1, 2].map((k) => ring.map((v) => v.rgb[k]).sort((a, b) => a - b)[ring.length >> 1]))
       const off = (v) => Math.hypot(...v.rgb.map((x, k) => x - median[k]))
       uv = ring.reduce((a, b) => (off(b) < off(a) ? b : a)).uv
+    }
+
+    if (shaded) {
+      const near = new Set(arm.filter((v) => depth(v.at) > 0))
+      for (let i = 0; i < index.length; i += 3) {
+        const corners = index.slice(i, i + 3).map((v) => old[v])
+        if (corners.every((v) => near.has(v))) lighten(texture, corners.map((v) => v.uv), skinColour)
+      }
     }
 
     const hand = hands[side]
@@ -319,6 +345,8 @@ export async function replaceHands(doc, hands, { scale, turn, cut }) {
     })
     index.push(...hand.index.map((i) => i + first))
   }
+
+  if (shaded) prim.getMaterial().getBaseColorTexture().setMimeType('image/png').setImage(await sharp(texture.data, { raw: texture.info }).png().toBuffer())
 
   const four = (list) => [0, 1, 2, 3].map((k) => list[k] ?? 0)
   const extend = (name, values) => {

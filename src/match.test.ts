@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Settings, type Standing, TRAINING, decided, money, rank, roster, winningTeam } from './match.ts'
+import { LOOKS, type Settings, type Standing, TRAINING, decided, money, rank, roster, winningTeam } from './match.ts'
 import { GUNS, speedWith } from './weapons.ts'
 
 const settings = (change: Partial<Settings>): Settings => ({ ...TRAINING, ...change })
-const fighter = (name: string, team: number, health: number, score: number, killed: number): Standing => ({ name, character: 'police', team, health, score, killed, headshots: 0, respawnIn: 0, spent: 0 })
+const fighter = (name: string, team: number, health: number, score: number, killed: number): Standing => ({ name, character: 'police', team, health, score, killed, headshots: 0, respawnIn: 0, funds: 0, spent: 0 })
 
 test('a team of N is the player and N-1 teammates against N opponents', () => {
   const list = roster(settings({ mode: 'team', count: 12, character: 'rioter' }))
@@ -12,6 +12,13 @@ test('a team of N is the player and N-1 teammates against N opponents', () => {
   assert.equal(list.filter((f) => f.team === 0 && f.character === 'rioter').length, 12)
   assert.equal(list.filter((f) => f.team === 1 && f.character === 'police').length, 12)
   assert.equal(new Set(list.map((f) => f.name)).size, 24)
+})
+
+test('the player is who they picked, the computers are mixed and of their own side', () => {
+  const [you, ...others] = roster(settings({ mode: 'team', count: 12, character: 'rioter', look: 'rioter-2' }))
+  assert.equal(you.look, 'rioter-2')
+  for (const who of others) assert.ok((LOOKS[who.character] as readonly string[]).includes(who.look))
+  assert.ok(new Set(others.map((f) => f.look)).size > 2)
 })
 
 test('in solo everyone is on their own', () => {
@@ -40,6 +47,7 @@ test('a headshot earns 200 USD and a kill 400', () => {
   assert.equal(money(list), 800)
   assert.equal(money({ ...list, score: 1, headshots: 1 }), 600)
   assert.equal(money({ ...list, spent: 200 }), 600)
+  assert.equal(money({ ...list, funds: 500, spent: 200 }), 1100)
 })
 
 test('heavier weapons slow the character down', () => {

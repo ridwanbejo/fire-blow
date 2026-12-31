@@ -14,12 +14,12 @@ import { type Dropped, Fighter } from './fighter.ts'
 import { type Flag, REACH, placeFlags, pull } from './flags.ts'
 import { CROUCH, RUN, WALK } from './locomotion.ts'
 import { Minimap } from './minimap.ts'
-import { type Character, type Settings, type Standing, decided, rank, roster } from './match.ts'
+import { type Character, type Entrant, type Settings, type Standing, decided, rank } from './match.ts'
 import { type Cloud, Smoke } from './smoke.ts'
 import { Flagpoles, graffiti, picture } from './scenery.ts'
 import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, SMOKE, blastDamage, flashSeconds, lob, speedWith } from './weapons.ts'
 
-export const MODELS = ['/models/police.glb', '/models/rioter.glb', ...['9mm-pistol', 'us-rifle', 'ru-rifle', 'sniper-rifle', 'hand-grenade', 'smoke-grenade', 'flash-grenade'].map((name) => `/models/${name}.glb`)]
+export const MODELS = ['9mm-pistol', 'us-rifle', 'ru-rifle', 'sniper-rifle', 'hand-grenade', 'smoke-grenade', 'flash-grenade'].map((name) => `/models/${name}.glb`)
 const VIEW = 60 // degrees
 const SCOPE = 9 // degrees seen through the scope, about seven times closer
 const ELBOW_ROOM = 0.6 // closest two characters can get
@@ -79,6 +79,8 @@ export interface View {
 
 interface GameProps {
   settings: Settings
+  /** Everyone in the match, the player first. */
+  entrants: Entrant[]
   map: Object3D
   hud: RefObject<HTMLPreElement | null>
   minimap: RefObject<HTMLCanvasElement | null>
@@ -166,7 +168,7 @@ class Finds {
     const marker = new Sprite(this.signs.get(text))
     marker.position.y = find.gun ? 0.2 : 0.55
     marker.center.set(0.5, 0) // stands on it
-    marker.scale.set(0.16, 0.08, 1)
+    marker.scale.set(0.11, 0.055, 1)
     marker.renderOrder = 10
     const shown = new Group().add(thing, marker)
     shown.position.copy(find.at)
@@ -249,9 +251,14 @@ export function MapGame(props: Omit<GameProps, 'map'>) {
   return <Game {...props} map={scene} />
 }
 
-function Game({ settings, map, hud, minimap, glare, onView }: GameProps) {
+function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProps) {
   use(physicsReady)
-  const [police, rioter, pistol, us, ru, sniper, hand, smoke, flashbang] = useLoader(GLTFLoader, MODELS)
+  const [pistol, us, ru, sniper, hand, smoke, flashbang] = useLoader(GLTFLoader, MODELS)
+  // Only the characters that take part are loaded, and they go after the match.
+  const looks = useMemo(() => [...new Set(entrants.map((who) => who.look))], [entrants])
+  const urls = useMemo(() => looks.map((look) => `/models/${look}.glb`), [looks])
+  const bodies = useLoader(GLTFLoader, urls)
+  useEffect(() => () => useLoader.clear(GLTFLoader, urls), [urls])
   const { camera, gl, scene } = useThree()
   const flash = useRef<PointLight>(null)
   const sun = useRef<DirectionalLight>(null)
@@ -260,7 +267,7 @@ function Game({ settings, map, hud, minimap, glare, onView }: GameProps) {
   const game = useMemo(() => {
     const arena = new Arena(map)
     const rules = { respawns: settings.match !== 'deathmatch', respawn: settings.respawn, unlimited: training }
-    const fighters = roster(settings).map((who) => new Fighter(who, who.character === 'police' ? police : rioter, { pistol, us, ru, sniper }, { hand, smoke, flash: flashbang }, arena, rules))
+    const fighters = entrants.map((who) => new Fighter(who, bodies[looks.indexOf(who.look)], { pistol, us, ru, sniper }, { hand, smoke, flash: flashbang }, arena, rules))
     /** In team mode everyone enters in the area of their own team, elsewhere anywhere. */
     const area = (fighter: Fighter) => (settings.mode === 'team' ? arena.starts[fighter.team] : undefined)
     const placed: Vector3[] = []
@@ -312,7 +319,7 @@ function Game({ settings, map, hud, minimap, glare, onView }: GameProps) {
       shop: false,
       over: false,
     }
-  }, [settings, map, police, rioter, pistol, us, ru, sniper, hand, smoke, flashbang, training])
+  }, [settings, entrants, map, looks, bodies, pistol, us, ru, sniper, hand, smoke, flashbang, training])
   useEffect(
     () => () => {
       game.arena.free()
@@ -806,7 +813,7 @@ function Game({ settings, map, hud, minimap, glare, onView }: GameProps) {
       const { best } = aimedAt(you, origin, direction)
       const find = dead ? undefined : finds.near(you)
       const atFlag = dead ? undefined : g.flags.find((f) => Math.hypot(f.at.x - you.position.x, f.at.z - you.position.z) < REACH && you.position.y < 2)
-      const copy = ({ name, character, team, health, respawnIn, score, headshots, killed, spent }: Standing) => ({ name, character, team, health, respawnIn, score, headshots, killed, spent })
+      const copy = ({ name, character, team, health, respawnIn, score, headshots, killed, funds, spent }: Standing) => ({ name, character, team, health, respawnIn, score, headshots, killed, funds, spent })
       onView({
         countdown: Math.ceil(g.countdown),
         secondsLeft: Math.ceil(g.secondsLeft),
