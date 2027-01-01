@@ -1,8 +1,9 @@
 // Gives a character hands that hold the pistol. The characters came with fingers frozen in a resting
-// pose and without finger bones, so those hands are cut off at the wrist and replaced.
-// The new hands are the MIT-licensed generic hands of @webxr-input-profiles/assets (see hands/LICENSE).
+// pose and without finger bones, so those hands, and the arms up to the sleeves, are cut off and replaced.
+// The new ones are MakeHuman's (CC0, see hands/LICENSE).
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import sharp from 'sharp'
 import { TUBE } from './grenade.mjs'
 import { GRENADE_AT, HOLD, handTurn, toGun } from '../src/grip.ts'
@@ -10,7 +11,9 @@ import { GRENADE_AT, HOLD, handTurn, toGun } from '../src/grip.ts'
 const { smoothstep } = THREE.MathUtils
 const FINGERS = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger', 'thumb']
 const JOINTS = ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']
-const BLEND = 0.035 // metres over which the new hand takes over from the old wrist
+const BLEND = 0.035 // metres below the sleeve over which the arm takes its own place and shape
+const LINING = 0.025 // metres that one can look up into a sleeve
+const GAP = 0.004 // metres between sleeve and arm
 const PRESS = 0.0005 // metres the skin gives way
 const MOST = 0.003 // metres, more would show
 const THICK = 0.03 // metres; nothing held is thicker, so deeper points are outside of a shape with a hole in it
@@ -29,41 +32,7 @@ const closing = () =>
  * Each joint stops on the way as soon as its part of the finger touches the weapon or the other hand.
  */
 const GRIP = {
-  Right: {
-    'thumb-metacarpal': [[13, 18, 61], [13, 18, 61]],
-    'thumb-phalanx-proximal': [[35], [35]],
-    'thumb-phalanx-distal': [[35], [35]],
-    'index-finger-phalanx-proximal': [[0, 5], [0, 5]],
-    'index-finger-phalanx-intermediate': [[33], [33]],
-    'index-finger-phalanx-distal': [[55], [55]],
-    'middle-finger-phalanx-proximal': [[10], [40]],
-    'middle-finger-phalanx-intermediate': [[67], [97]],
-    'middle-finger-phalanx-distal': [[35], [65]],
-    'ring-finger-phalanx-proximal': [[12, -1], [42, -1]],
-    'ring-finger-phalanx-intermediate': [[59], [89]],
-    'ring-finger-phalanx-distal': [[35], [65]],
-    'pinky-finger-phalanx-proximal': [[0, -4], [30, -4]],
-    'pinky-finger-phalanx-intermediate': [[50], [80]],
-    'pinky-finger-phalanx-distal': [[28], [58]],
-  },
-  Left: {
-    'thumb-metacarpal': [[0, 15, -10], [0, 15, -10]],
-    'thumb-phalanx-proximal': [[11], [11]],
-    'thumb-phalanx-distal': [[40], [40]],
-    'index-finger-phalanx-proximal': [[4], [34]],
-    'index-finger-phalanx-intermediate': [[43], [73]],
-    'index-finger-phalanx-distal': [[21], [51]],
-    'middle-finger-phalanx-proximal': [[13], [43]],
-    'middle-finger-phalanx-intermediate': [[48], [78]],
-    'middle-finger-phalanx-distal': [[21], [51]],
-    'ring-finger-phalanx-proximal': [[4, -2], [34, -2]],
-    'ring-finger-phalanx-intermediate': [[49], [79]],
-    'ring-finger-phalanx-distal': [[17], [47]],
-    'pinky-finger-phalanx-proximal': [[10, 4], [40, 4]],
-    'pinky-finger-phalanx-intermediate': [[38], [68]],
-    'pinky-finger-phalanx-distal': [[-2], [28]],
-  },
-  /** The right hand on the grip of a rifle, the first finger along the trigger. */
+  /** The right hand on the grip of a gun, the first finger along the trigger. */
   RifleRight: {
     ...closing(),
     'thumb-metacarpal': [[13, 18, 61], [13, 18, 61]],
@@ -79,38 +48,57 @@ const GRIP = {
     'index-finger-phalanx-intermediate': [[5], [60]],
     'index-finger-phalanx-distal': [[5], [45]],
   },
-  /** The left hand under the barrel. */
-  RifleLeft: { ...closing(), 'thumb-metacarpal': [[0, 0, -45], [0, 0, -45]] },
-  /** The guard of this rifle goes all around the fingers, so they must start bent to get behind it. */
+  /** The guard of this rifle goes all around the fingers, so they must start bent to get behind it. The first one lies along the outside. */
   Guarded: {
     ...closing(),
     'thumb-metacarpal': [[13, 18, 61], [13, 18, 61]],
-    ...Object.fromEntries(['index', 'middle', 'ring', 'pinky'].flatMap((finger, i) => [
-      [`${finger}-finger-phalanx-proximal`, [[[25, 35, 40, 40][i], [4, 2, 0, -4][i]], [80, [4, 2, 0, -4][i]]]],
-      [`${finger}-finger-phalanx-intermediate`, [[[40, 65, 65, 65][i]], [100]]],
+    ...Object.fromEntries(['middle', 'ring', 'pinky'].flatMap((finger, i) => [
+      [`${finger}-finger-phalanx-proximal`, [[[35, 40, 40][i], [2, 0, -4][i]], [80, [2, 0, -4][i]]]],
+      [`${finger}-finger-phalanx-intermediate`, [[65], [100]]],
       [`${finger}-finger-phalanx-distal`, [[15], [60]]],
     ])),
   },
-  /** The left hand around an upright front grip. */
-  Vertical: { ...closing(), 'thumb-metacarpal': [[13, -18, -61], [13, -18, -61]] },
   /** The right hand again, around a grenade. */
   Grenade: { 'thumb-metacarpal': [[0, 18, 61], [0, 18, 61]], ...closing() },
 }
 
-/** How the base of each thumb bends, turns and tilts on the guns (src/grip.ts has the rest of the fit). */
-const THUMBS = {
-  us: { Left: [2, 4, -45] },
-  ru: { Left: [4, 2, -45] },
-  sniper: { Left: [4, -2, -45] },
-  'at-bullpup': { Right: [10, 33, 76], Left: [18, -20, -59] },
-  'ru-bullpup': { Right: [17, 20, 57], Left: [1, -9, -47] },
-  'ru-sniper': { Right: [10, -2, 11], Left: [1, 5, -37] },
-  'uk-sniper': { Right: [4, 27, 62], Left: [-1, -9, -40] },
+/**
+ * The left hand on each gun, fitted after photos: around the right hand on the pistol, around the front part of the rifles.
+ * Degrees: the base of the thumb (bend, turn, tilt), its two joints, then for each finger from the first one: base, sideways, middle and last joint.
+ */
+const LEFT = {
+  pistol: [[13, 18, -6], [5, -8], [46, 2, 41, 7], [52, 2, 43, 16], [54, 0, 41, 21], [54, -1, 36, 24]],
+  us: [[13, -12, -43], [-8, 17], [10, 0, 33, 14], [31, 0, 43, 23], [39, 0, 45, 23], [38, -1, 42, 18]],
+  ru: [[14, -18, -38], [23, 2], [19, 2, 51, 20], [36, 0, 55, 31], [42, 0, 53, 26], [45, 0, 49, 25]],
+  sniper: [[16, -12, -38], [-5, 15], [16, 2, 52, 23], [37, 0, 55, 36], [44, -2, 50, 18], [46, -1, 42, 15]],
+  'at-bullpup': [[10, -4, -59], [56, -8], [41, 0, 63, 28], [48, 0, 68, 38], [46, 1, 58, 33], [39, 2, 47, 15]],
+  'ru-bullpup': [[12, -14, -39], [2, 12], [19, 3, 40, 20], [31, 1, 50, 28], [36, 2, 52, 23], [38, 1, 50, 19]],
+  'ru-sniper': [[20, -10, -37], [7, 6], [9, 4, 26, 11], [22, 1, 35, 24], [34, 0, 47, 31], [34, 0, 46, 30]],
+  'uk-sniper': [[20, -22, -42], [-8, 30], [1, 3, 25, 11], [20, 0, 38, 26], [28, 0, 44, 24], [29, 0, 45, 28]],
 }
-const SHAPE = { Left: { 'at-bullpup': 'Vertical' }, Right: { sniper: 'SniperRight', 'ru-sniper': 'SniperRight', 'at-bullpup': 'Guarded', 'uk-sniper': 'Guarded' } }
+
+/** How the base of the right thumb bends, turns and tilts on the guns (src/grip.ts has the rest of the fit). */
+const THUMBS = {
+  pistol: [17, 26, 80],
+  us: [14, 10, 65],
+  ru: [15, 14, 78],
+  sniper: [4, 8, 12],
+  'at-bullpup': [9, 37, 90],
+  'ru-bullpup': [19, 33, 63],
+  'ru-sniper': [11, -3, 2],
+  'uk-sniper': [2, 25, 60],
+}
+const SHAPE = { sniper: 'SniperRight', 'ru-sniper': 'SniperRight', 'at-bullpup': 'Guarded' }
 const gripOf = (kind, side) => {
-  const thumb = THUMBS[kind][side]
-  return { ...GRIP[SHAPE[side][kind] ?? `Rifle${side}`], ...(thumb && { 'thumb-metacarpal': [thumb, thumb] }) }
+  const fixed = (angles) => [angles, angles]
+  if (side === 'Right') return { ...GRIP[SHAPE[kind] ?? 'RifleRight'], 'thumb-metacarpal': fixed(THUMBS[kind]) }
+  const [base, [proximal, distal], ...fingers] = LEFT[kind]
+  return Object.fromEntries([
+    ['thumb-metacarpal', fixed(base)],
+    ['thumb-phalanx-proximal', fixed([proximal])],
+    ['thumb-phalanx-distal', fixed([distal])],
+    ...fingers.flatMap(([bend, aside, middle, last], i) => [['proximal', [bend, aside]], ['intermediate', [middle]], ['distal', [last]]].map(([joint, angles]) => [`${FINGERS[i]}-phalanx-${joint}`, fixed(angles)])),
+  ])
 }
 
 /** Solid things in gun space; `depth` tells how deep a point is inside one of them (negative outside). */
@@ -121,10 +109,6 @@ export class Solids {
   add(points, index) {
     const { ORIENTED, MERGE_DUPLICATE_VERTICES, DELETE_DEGENERATE_TRIANGLES } = RAPIER.TriMeshFlags
     const shape = RAPIER.ColliderDesc.trimesh(new Float32Array(points.flatMap((p) => p.toArray())), new Uint32Array(index), ORIENTED | MERGE_DUPLICATE_VERTICES | DELETE_DEGENERATE_TRIANGLES)
-    this.addShape(shape)
-  }
-
-  addShape(shape) {
     this.colliders.push(this.world.createCollider(shape))
     this.world.step()
   }
@@ -149,7 +133,7 @@ export async function gripWeapon(io, pistol, grenades, rifles) {
   const solids = new Solids()
   addWeapon(solids, pistol)
   const hands = { others: {} }
-  for (const side of ['Right', 'Left']) hands[side] = await grippingHand(io, 'pistol', side, solids, GRIP[side])
+  for (const side of ['Right', 'Left']) hands[side] = await grippingHand(io, 'pistol', side, solids, gripOf('pistol', side))
   for (const [kind, grenade] of Object.entries(grenades)) {
     const other = new Solids()
     // The shells of these are open, which has no inside. The flash grenade is held by its tube, not by what sticks out.
@@ -177,7 +161,10 @@ export function addWeapon(solids, weapon, place = toGun, hull = false, within = 
       if (!hull) solids.add(points, prim.getIndices().getArray())
     }
   }
-  if (hull) solids.addShape(RAPIER.ColliderDesc.convexHull(new Float32Array(all.flatMap((p) => p.toArray()))))
+  if (!hull) return
+  // As triangles, because depths inside of a hull shape come out millimetres wrong.
+  const shell = new ConvexGeometry(all).getAttribute('position')
+  solids.add(Array.from({ length: shell.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(shell, i)), Array.from({ length: shell.count }, (_, i) => i))
 }
 
 /** The free hand model in metres: wrist at the origin, fingers down, thumb to -Z. */
@@ -189,13 +176,16 @@ export async function loadHand(io, side) {
   const rest = new Map(skin.listJoints().map((j) => [j.getName(), new THREE.Matrix4().fromArray(j.getWorldMatrix())]))
   const inverse = names.map((_, i) => new THREE.Matrix4().fromArray(skin.getInverseBindMatrices().getElement(i, [])))
   const wrist = new THREE.Vector3().setFromMatrixPosition(rest.get('wrist'))
-  const [position, normal, joints, weights] = ['POSITION', 'NORMAL', 'JOINTS_0', 'WEIGHTS_0'].map((name) => prim.getAttribute(name))
+  const [position, normal, uv, joints, weights] = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'].map((name) => prim.getAttribute(name))
   const source = Array.from({ length: position.getCount() }, (_, i) => {
     const w = weights.getElement(i, [])
     const bones = joints.getElement(i, []).flatMap((j, k) => (w[k] ? [[j, w[k]]] : []))
     /** The bone that moves this vertex most. */
     const main = names[bones.reduce((a, b) => (b[1] > a[1] ? b : a))[0]]
-    return { at: new THREE.Vector3().fromArray(position.getElement(i, [])), normal: new THREE.Vector3().fromArray(normal.getElement(i, [])), bones, main }
+    /** How much of it each part of the character's arm moves. */
+    const parts = { Hand: 0, ForeArm: 0, Arm: 0 }
+    for (const [j, weight] of bones) parts[names[j] === 'forearm' ? 'ForeArm' : names[j] === 'upperarm' ? 'Arm' : 'Hand'] += weight
+    return { at: new THREE.Vector3().fromArray(position.getElement(i, [])), normal: new THREE.Vector3().fromArray(normal.getElement(i, [])), uv: uv.getElement(i, []), bones, main, parts: Object.entries(parts).filter(([, w]) => w) }
   })
   const chains = Object.fromEntries(FINGERS.map((finger) => [finger, JOINTS.map((joint) => `${finger}-${joint}`).filter((name) => rest.has(name))]))
   /** Skinning matrices for `angles(joint)`: degrees of bend, turn and tilt. */
@@ -213,12 +203,14 @@ export async function loadHand(io, side) {
     return names.map((name, i) => posed.get(name).clone().multiply(inverse[i]))
   }
   const place = (v, skinning) => v.bones.reduce((at, [j, w]) => at.addScaledVector(v.at.clone().applyMatrix4(skinning[j]), w), new THREE.Vector3()).sub(wrist)
-  return { source, chains, pose, place, index: Array.from(prim.getIndices().getArray()) }
+  /** How high above the wrist the elbow and the shoulder are. */
+  const [bend, top] = ['forearm', 'upperarm'].map((name) => rest.get(name).elements[13] - wrist.y)
+  return { source, chains, pose, place, arm: { bend, top }, index: Array.from(prim.getIndices().getArray()) }
 }
 
 /** Closes a hand around what is in `solids`, and adds it to them. */
 async function grippingHand(io, gun, side, solids, grip) {
-  const { source, chains, pose, place, index } = await loadHand(io, side)
+  const { source, chains, pose, place, arm, index } = await loadHand(io, side)
   const closed = {} // how far each joint has closed, 0 to 1
   const angles = (name) => {
     const [open, shut] = grip[name] ?? [[], []]
@@ -248,161 +240,251 @@ async function grippingHand(io, gun, side, solids, grip) {
   const skinning = pose(angles)
   const vertices = source.map((v) => {
     const normal = v.bones.reduce((n, [j, w]) => n.addScaledVector(v.normal.clone().transformDirection(skinning[j]), w), new THREE.Vector3())
-    return { at: place(v, skinning), normal: normal.normalize() }
+    return { at: place(v, skinning), normal: normal.normalize(), uv: v.uv, parts: v.parts }
   })
   const points = vertices.map((v) => inGun(v.at))
-  console.log(`${side} hand: at most ${(1000 * Math.max(...points.map((p) => solids.depth(p)))).toFixed(1)} mm inside what it holds`)
-  if (points.some((p) => solids.depth(p) > MOST)) throw new Error(`The ${side} hand goes through the weapon. Move it in src/grip.ts, or open it in GRIP.`)
+  const touching = points.filter((_, i) => !/arm$/.test(source[i].main))
+  console.log(`${side} hand: at most ${(1000 * Math.max(...touching.map((p) => solids.depth(p)))).toFixed(1)} mm inside what it holds`)
+  if (touching.some((p) => solids.depth(p) > MOST)) throw new Error(`The ${side} hand goes through the weapon. Move it in src/grip.ts, or open it in GRIP.`)
   solids.add(points, index)
-  return { vertices, index }
+  return { vertices, arm, index }
 }
 
-/** Gives the dark brown pixels in a triangle of a texture the colour of the skin. */
-function lighten({ data, info }, uvs, skin) {
-  const [a, b, c] = uvs.map(([u, v]) => new THREE.Vector3(u * info.width, v * info.height, 0))
-  const box = new THREE.Box3().setFromPoints([a, b, c]).expandByScalar(1)
-  const bary = new THREE.Vector3()
-  for (let y = Math.floor(box.min.y); y <= box.max.y; y++) {
-    for (let x = Math.floor(box.min.x); x <= box.max.x; x++) {
-      if (!THREE.Triangle.getBarycoord(new THREE.Vector3(x + 0.5, y + 0.5, 0), a, b, c, bary) || Math.min(...bary) < -0.2) continue
-      const i = (y * info.width + x) * 3
-      if (data[i] <= 1.3 * data[i + 2]) continue // the sleeve
-      const share = 1 - smoothstep(data[i] / skin[0], 0.5, 0.85)
-      for (let k = 0; k < 3; k++) data[i + k] += (skin[k] - data[i + k]) * share
-    }
-  }
+/** Where a sleeve ends: `at` metres along the forearm past the wrist bone, or, for a short sleeve, along the upper arm past the elbow. */
+function hem(joint, scale, side, { at, short }) {
+  const [from, to] = short ? [joint(`${side}Arm`), joint(`${side}ForeArm`)] : [joint(`${side}ForeArm`), joint(`${side}Hand`)]
+  const down = to.clone().sub(from).normalize()
+  const middle = to.clone().addScaledVector(down, at / scale)
+  return { down, below: (p) => p.clone().sub(middle).dot(down) * scale }
 }
 
 /**
- * Replaces both hands of a character by `hands`, for one of `scale` metres per unit that is turned by `turn` in the game.
- * `cut` is how many metres below each wrist bone the old arm ends.
- * `shaded` is for a texture with a dark shadow on the skin inside the cuffs, which would look dirty in first person.
+ * Replaces both hands of a character by `hands`, and all of the arm that shows, for one of `scale` metres per unit that is turned by `turn` in the game.
+ * `sleeves` tells where each sleeve ends, `tone` which skin picture comes closest; it then gets the colour of the old hands.
+ * The result adds the hands. Call it once the body has its final shape, as the hands keep all their detail.
  */
-export async function replaceHands(doc, hands, { scale, turn, cut, shaded }) {
+export async function replaceHands(doc, hands, { scale, turn, sleeves, tone = 'light' }) {
   const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0]
   const skin = doc.getRoot().listSkins()[0]
-  const names = skin.listJoints().map((j) => j.getName().replace(':', ''))
+  const names = skin.listJoints().map((j) => j.getName().replace(':', '').replace('mixamorig', ''))
+  const joint = (name) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(skin.getInverseBindMatrices().getElement(names.indexOf(name), [])).invert())
   const get = (name) => prim.getAttribute(name)
   const texture = await sharp(prim.getMaterial().getBaseColorTexture().getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const colour = (uv) => {
-    const [x, y] = uv.map((v, i) => Math.min(Math.floor(v * [texture.info.width, texture.info.height][i]), texture.info.width - 1))
+    const [x, y] = [texture.info.width, texture.info.height].map((size, i) => Math.min(Math.floor(uv[i] * size), size - 1))
     return [...texture.data.subarray((y * texture.info.width + x) * 3, (y * texture.info.width + x) * 3 + 3)]
   }
-  const count = get('POSITION').getCount()
-  const old = Array.from({ length: count }, (_, i) => ({
+  const body = Array.from({ length: get('POSITION').getCount() }, (_, i) => ({
     at: new THREE.Vector3().fromArray(get('POSITION').getElement(i, [])),
     normal: new THREE.Vector3().fromArray(get('NORMAL').getElement(i, [])),
     uv: get('TEXCOORD_0').getElement(i, []),
     bones: get('JOINTS_0').getElement(i, []).map((j, k) => [j, get('WEIGHTS_0').getElement(i, [])[k]]),
   }))
   const facing = new THREE.Matrix4().makeRotationY(-turn)
-  let index = Array.from(prim.getIndices().getArray())
-  const added = []
-  let uv
-  let skinColour
+  const source = prim.getIndices().getArray()
+  const old = body.length
+  let index = Array.from(source)
+  const added = { vertices: [], index: [] }
+  const tones = []
 
   for (const side of ['Right', 'Left']) {
-    const bone = names.indexOf(`mixamorig${side}Hand`)
-    const wrist = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(skin.getInverseBindMatrices().getElement(bone, [])).invert())
-    const depth = (at) => (wrist.y - at.y) * scale
-    const share = (v, part = 'Hand') => v.bones.reduce((sum, [j, w]) => sum + (names[j].startsWith(`mixamorig${side}${part}`) ? w : 0), 0)
-    const arm = old.filter((v) => v.at.distanceTo(wrist) * scale < 0.09 && share(v) + share(v, 'ForeArm') > 0.5)
-    const end = cut[side]
-    index = index.filter((_, i) => !index.slice(i - (i % 3), i - (i % 3) + 3).every((v) => v < count && share(old[v]) > 0.5 && depth(old[v].at) > end))
-
-    if (!uv) {
-      // Both hands get the colour that most of the skin below the right wrist has.
-      const ring = arm
-        .filter((v) => depth(v.at) > end && depth(v.at) < end + 0.02)
-        .map((v) => ({ uv: v.uv, rgb: colour(v.uv) }))
-        .filter(({ rgb: [r, , b] }) => r > 110 && r > 1.3 * b) // no sleeve or glove
-      const median = (skinColour = [0, 1, 2].map((k) => ring.map((v) => v.rgb[k]).sort((a, b) => a - b)[ring.length >> 1]))
-      const off = (v) => Math.hypot(...v.rgb.map((x, k) => x - median[k]))
-      uv = ring.reduce((a, b) => (off(b) < off(a) ? b : a)).uv
+    const { down, below } = hem(joint, scale, side, sleeves[side])
+    const limb = new Set(names.flatMap((name, j) => (new RegExp(`^${side}(Arm|ForeArm|Hand)`).test(name) ? [j] : [])))
+    // Cloth at the neck that the rig gave to the arm would be dragged along by it.
+    const top = joint(`${side}Arm`)
+    for (const v of body) {
+      if (v.at.y < top.y || (v.at.x / top.x > 0.6 && v.at.y < top.y + 0.12 / scale)) continue
+      const held = v.bones.reduce((sum, [j, w]) => sum + (limb.has(j) ? w : 0), 0)
+      if (held) v.bones = [...v.bones.filter(([j]) => !limb.has(j) && names[j] !== `${side}Shoulder`), [names.indexOf(`${side}Shoulder`), held + (v.bones.find(([j]) => names[j] === `${side}Shoulder`)?.[1] ?? 0)]]
     }
+    const onArm = body.map((v) => v.bones.reduce((sum, [j, w]) => sum + (limb.has(j) ? w : 0), 0) > 0.5)
+    const past = body.map((v, i) => (onArm[i] ? below(v.at) : -1))
+    for (let i = 0; i < old; i++) if (past[i] > 0.02) tones.push(colour(body[i].uv))
 
-    if (shaded) {
-      const near = new Set(arm.filter((v) => depth(v.at) > 0))
-      for (let i = 0; i < index.length; i += 3) {
-        const corners = index.slice(i, i + 3).map((v) => old[v])
-        if (corners.every((v) => near.has(v))) lighten(texture, corners.map((v) => v.uv), skinColour)
+    // Cut the sleeve along its plane. `rim` gets the edges of the cut.
+    const cuts = new Map()
+    const cut = (a, b) => {
+      const key = a < b ? `${a} ${b}` : `${b} ${a}`
+      if (!cuts.has(key)) cuts.set(key, body.push(between(body[a], body[b], past[a] / (past[a] - past[b]))) - 1)
+      return cuts.get(key)
+    }
+    const kept = []
+    const rim = []
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = index.slice(i, i + 3)
+      const out = corners.map((v) => past[v] > 0)
+      const n = out.filter(Boolean).length
+      if (n === 3) continue
+      if (!n) kept.push(...corners)
+      else {
+        const lone = out.indexOf(n === 1)
+        const [a, b, c] = [0, 1, 2].map((k) => corners[(lone + k) % 3])
+        const [ab, ac] = [cut(a, b), cut(a, c)]
+        if (n === 1) kept.push(ab, b, c, ab, c, ac)
+        else kept.push(a, ab, ac)
+        rim.push(n === 1 ? [ac, ab] : [ab, ac])
       }
     }
+    index = kept
 
-    const hand = hands[side]
-    const first = count + added.length
-    const fresh = hand.vertices.map(({ at, normal }, i) => ({
-      at: at.clone().applyMatrix4(facing).divideScalar(scale).add(wrist),
-      normal: normal.clone().applyMatrix4(facing),
-      uv,
-      bones: [[bone, 1]],
-      // The ways from the hand around the pistol to the hand around each of the others.
-      others: Object.values(hands.others).map((shape) => {
-        const to = (shape[side] ?? hand).vertices[i]
-        return [to.at.clone().sub(at).divideScalar(scale), to.normal.clone().sub(normal)].map((d) => d.applyMatrix4(facing))
-      }),
-    }))
-    /** Vertices about as far down the arm as `at`, and the middle of them. */
-    const slice = (list, at, height) => {
-      const near = list.filter((v) => Math.abs(v.at.y - at.y) * scale < height)
-      return { near, middle: new THREE.Box3().setFromPoints(near.map((v) => v.at)).getCenter(new THREE.Vector3()).setY(0) }
+    // The hem has a thickness, and a lining that goes up into the sleeve and closes it around the arm.
+    const all = [...new Set(rim.flat())].map((v) => body[v])
+    const centre = new THREE.Box3().setFromPoints(all.map((v) => v.at)).getCenter(new THREE.Vector3())
+    const polar = (p) => {
+      const out = p.clone().sub(centre)
+      out.addScaledVector(down, -out.dot(down))
+      return { way: out.clone().normalize(), far: out.length() }
     }
-    const wristOf = fresh.map((v) => {
-      if (depth(v.at) > end + BLEND) return
-      const outward = v.at.clone().setY(0).sub(slice(fresh, v.at, 0.006).middle).normalize()
-      const { near, middle } = slice(arm, v.at, 0.002)
-      const angle = (u) => u.at.clone().setY(0).sub(middle).normalize().dot(outward)
-      return near.map((u) => [u, angle(u)]).reduce((a, b) => (b[1] > a[1] ? b : a))[0]
-    })
-    fresh.forEach((v, i) => {
-      const near = wristOf[i]
-      if (near) {
-        const keep = 1 - smoothstep(depth(v.at), end, end + BLEND)
-        // Follow the old skin, and tuck in below it where it is still there.
-        const tuck = Math.max(0, end - depth(v.at)) * 0.3
-        v.at.lerp(near.at.clone().addScaledVector(near.normal, -tuck / scale), keep)
-        v.normal.lerp(near.normal, keep).normalize()
-        for (const way of v.others.flat()) way.multiplyScalar(1 - keep)
-        const mixed = new Map([[bone, 1 - keep]])
-        for (const [j, w] of near.bones) mixed.set(j, (mixed.get(j) ?? 0) + w * keep)
-        const top = [...mixed].sort((a, b) => b[1] - a[1]).slice(0, 4)
-        const sum = top.reduce((s, [, w]) => s + w, 0)
-        v.bones = top.map(([j, w]) => [j, w / sum])
+    const round = all.map((v) => ({ v, ...polar(v.at) }))
+    const outside = (way) => round.filter((r) => r.way.dot(way) > 0.97).reduce((most, r) => (r.far > most.far ? r : most), { far: 0 })
+    // Some of the scans have the old arm inside of the sleeve as well.
+    const inside = (p) => {
+      const { way, far } = polar(p)
+      return far < outside(way).far - 0.016 / scale
+    }
+    const sleeve = round.filter((r) => !inside(r.v.at))
+    const buried = body.map((v, i) => (onArm[i] ?? true) && below(v.at) > -LINING - 0.01 && below(v.at) < 0.001 && inside(v.at))
+    index = index.filter((_, i) => !index.slice(i - (i % 3), i - (i % 3) + 3).every((v) => buried[v]))
+    const cloth = body.filter((v, i) => onArm[i] && past[i] > -0.06 && past[i] < -0.006 && !buried[i])
+    const nearest = (p) => cloth.reduce((best, v) => (v.at.distanceToSquared(p) < best.at.distanceToSquared(p) ? v : best))
+    // One colour for all of the lining, as a stray dark spot of the picture would become a long stripe.
+    const light = (v) => colour(v.uv).reduce((sum, c) => sum + c, 0)
+    const { uv } = cloth.toSorted((a, b) => light(a) - light(b))[cloth.length >> 1]
+    const rings = new Map()
+    const lining = (i) => {
+      if (rings.has(i)) return rings.get(i)
+      const { at } = body[i]
+      const inward = centre.clone().sub(at).normalize()
+      const point = (into, up, normal) => {
+        const p = at.clone().addScaledVector(down, -up / scale)
+        // Higher up the sleeve may be narrower.
+        if (up) p.addScaledVector(inward, Math.max(0, nearest(p).at.clone().sub(p).dot(inward)))
+        p.addScaledVector(inward, into)
+        return body.push({ at: p, normal: normal.clone(), uv, bones: nearest(p).bones }) - 1
       }
-      added.push(v)
+      const wide = 0.7 * centre.distanceTo(at)
+      const made = [point(0, 0, down), point(0.0025 / scale, 0, down), point(0.0025 / scale, 0, inward), point(0.01 / scale, LINING, inward), point(0.01 / scale, LINING, down), point(wide, LINING, down)]
+      rings.set(i, made)
+      return made
+    }
+    for (const [a, b] of rim) {
+      if (buried[a] || buried[b]) continue
+      const [p, q] = [lining(a), lining(b)]
+      for (const k of [0, 2, 4]) index.push(p[k], q[k], q[k + 1], p[k], q[k + 1], p[k + 1])
+    }
+
+    // The new arm, laid along the bones of the old one.
+    const [hand, elbow, shoulder] = ['Hand', 'ForeArm', 'Arm'].map((part) => joint(`${side}${part}`))
+    const { bend, top: end } = hands[side].arm
+    const along = (from, to) => new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())).multiply(facing)
+    const stretched = (from, to, low, high) => (v) => v.at.clone().setY(v.at.y - low).multiply(new THREE.Vector3(1 / scale, from.distanceTo(to) / (high - low), 1 / scale))
+    const parts = {
+      Hand: [(v) => v.at.clone().divideScalar(scale), facing, hand],
+      ForeArm: [stretched(hand, elbow, 0, bend), along(hand, elbow), hand],
+      Arm: [stretched(elbow, shoulder, bend, end), along(elbow, shoulder), elbow],
+    }
+    const fresh = hands[side].vertices.map((v, i) => {
+      const at = new THREE.Vector3()
+      const normal = new THREE.Vector3()
+      for (const [part, w] of v.parts) {
+        const [local, rotate, origin] = parts[part]
+        at.addScaledVector(local(v).applyMatrix4(rotate).add(origin), w)
+        normal.addScaledVector(v.normal.clone().applyMatrix4(rotate), w)
+      }
+      return {
+        at,
+        normal: normal.normalize(),
+        uv: v.uv,
+        bones: v.parts.map(([part, w]) => [names.indexOf(`${side}${part}`), w]),
+        // The ways from the hand around the pistol to the hand around each of the others.
+        others: Object.values(hands.others).map((shape) => {
+          const to = (shape[side] ?? hands[side]).vertices[i]
+          return [to.at.clone().sub(v.at).divideScalar(scale), to.normal.clone().sub(v.normal)].map((d) => d.applyMatrix4(facing))
+        }),
+      }
     })
-    index.push(...hand.index.map((i) => i + first))
+    // At the hem the arm is in the middle of the sleeve, inside of it, and moves along with it.
+    const section = fresh.filter((v) => Math.abs(below(v.at)) < 0.008)
+    const off = new THREE.Box3().setFromPoints(section.map((v) => v.at)).getCenter(new THREE.Vector3()).sub(centre)
+    for (const v of fresh) {
+      const keep = 1 - smoothstep(below(v.at), 0, BLEND)
+      if (!keep) continue
+      v.at.addScaledVector(off, -keep)
+      const { way, far } = polar(v.at)
+      const near = sleeve.reduce((best, r) => (r.way.dot(way) > best.way.dot(way) ? r : best))
+      // It gets thinner out of sight, so that a bent wrist does not push it through the cloth.
+      const room = near.far - GAP / scale + 0.5 * Math.min(0, below(v.at) / scale)
+      if (far > room) v.at.addScaledVector(way, (room - far) * keep)
+      const mixed = new Map(v.bones.map(([j, w]) => [j, w * (1 - keep)]))
+      // Only with the arm bones: under the arm the cloth also follows the side of the body, which would tear the skin.
+      const around = (below(v.at) < -0.006 ? nearest(v.at) : near.v).bones.filter(([j]) => limb.has(j))
+      const sum = around.reduce((total, [, w]) => total + w, 0)
+      for (const [j, w] of around) mixed.set(j, (mixed.get(j) ?? 0) + (w / sum) * keep)
+      v.bones = [...mixed]
+    }
+    const hidden = fresh.map((v) => below(v.at) < -LINING - 0.008)
+    const places = new Map()
+    for (let i = 0; i < hands[side].index.length; i += 3) {
+      const corners = hands[side].index.slice(i, i + 3)
+      if (corners.some((v) => hidden[v])) continue
+      for (const v of corners) {
+        if (!places.has(v)) places.set(v, added.vertices.push(fresh[v]) - 1)
+        added.index.push(places.get(v))
+      }
+    }
   }
 
-  if (shaded) prim.getMaterial().getBaseColorTexture().setMimeType('image/png').setImage(await sharp(texture.data, { raw: texture.info }).png().toBuffer())
-
-  const four = (list) => [0, 1, 2, 3].map((k) => list[k] ?? 0)
-  const extend = (name, values) => {
-    const accessor = get(name)
-    const array = new (accessor.getArray().constructor)(accessor.getArray().length + values.length)
-    array.set(accessor.getArray())
-    array.set(values, accessor.getArray().length)
-    accessor.setArray(array)
-  }
-  const extra = {
-    POSITION: (v) => v.at.toArray(),
-    NORMAL: (v) => v.normal.toArray(),
-    TEXCOORD_0: (v) => v.uv,
-    JOINTS_0: (v) => four(v.bones.map(([j]) => j)),
-    WEIGHTS_0: (v) => four(v.bones.map(([, w]) => w)),
-  }
-  for (const name of prim.listSemantics()) extend(name, added.flatMap(extra[name]))
+  const fill = (accessor, values) => accessor.setArray(new (accessor.getArray().constructor)(values))
+  for (const [name, value] of Object.entries(FIELDS)) fill(get(name), body.flatMap(value))
+  for (const name of prim.listSemantics()) if (!FIELDS[name]) prim.setAttribute(name, null)
   prim.getIndices().setArray(new Uint32Array(index))
 
-  Object.keys(hands.others).forEach((kind, g) => {
-    const target = doc.createPrimitiveTarget(kind)
-    for (const [k, name] of ['POSITION', 'NORMAL'].entries()) {
-      const array = new Float32Array((count + added.length) * 3)
-      added.forEach((v, i) => array.set(v.others[g][k].toArray(), (count + i) * 3))
-      target.setAttribute(name, doc.createAccessor().setType('VEC3').setArray(array).setSparse(true).setBuffer(doc.getRoot().listBuffers()[0]))
-    }
-    prim.addTarget(target)
-  })
+  const lit = tones.filter(([r, , b]) => r > 1.25 * b).sort((a, b) => b[0] - a[0])
+  const wanted = [0, 1, 2].map((k) => lit.slice(0, lit.length >> 1).map((c) => c[k]).sort((a, b) => a - b)[lit.length >> 2])
+
+  return async () => {
+    const buffer = doc.getRoot().listBuffers()[0]
+    const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
+    const picture = (name) => sharp(new URL(`./hands/${name}.webp`, import.meta.url).pathname)
+    // The back of the hand in the picture.
+    const { channels } = await picture(tone).extract({ left: 440, top: 420, width: 220, height: 220 }).stats()
+    const tint = wanted.map((c, k) => THREE.MathUtils.clamp(c / channels[k].mean, 0.5, 1.5))
+    console.log('skin', wanted, tint.map((x) => x.toFixed(2)).join(' '))
+    const image = async (name, pipeline) => doc.createTexture(name).setMimeType('image/webp').setImage(await pipeline.webp({ quality: 90 }).toBuffer())
+    const material = doc.createMaterial('skin').setMetallicFactor(0).setRoughnessFactor(0.62).setNormalScale(0.8)
+    material.setBaseColorTexture(await image('skin', picture(tone).linear(tint, [0, 0, 0]))).setNormalTexture(await image('skin-normal', picture('normal')))
+    const made = doc.createPrimitive().setMaterial(material).setIndices(accessor('SCALAR', new Uint16Array(added.index)))
+    const kinds = { POSITION: ['VEC3', Float32Array], NORMAL: ['VEC3', Float32Array], TEXCOORD_0: ['VEC2', Float32Array], JOINTS_0: ['VEC4', Uint8Array], WEIGHTS_0: ['VEC4', Float32Array] }
+    for (const [name, [type, List]] of Object.entries(kinds)) made.setAttribute(name, accessor(type, new List(added.vertices.flatMap(FIELDS[name]))))
+    Object.keys(hands.others).forEach((kind, g) => {
+      const target = doc.createPrimitiveTarget(kind)
+      for (const [k, name] of ['POSITION', 'NORMAL'].entries()) target.setAttribute(name, accessor('VEC3', new Float32Array(added.vertices.flatMap((v) => v.others[g][k].toArray()))).setSparse(true))
+      made.addTarget(target)
+    })
+    const node = doc.getRoot().listNodes().find((n) => n.getMesh())
+    node.getParentNode().addChild(doc.createNode('high-hands').setMesh(doc.createMesh('high-hands').addPrimitive(made)).setSkin(skin))
+  }
+}
+
+const four = (list) => {
+  const most = [...list].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  while (most.length < 4) most.push([0, 0])
+  const total = most.reduce((sum, [, w]) => sum + w, 0)
+  return most.map(([j, w]) => [w ? j : 0, w / total])
+}
+const FIELDS = {
+  POSITION: (v) => v.at.toArray(),
+  NORMAL: (v) => v.normal.toArray(),
+  TEXCOORD_0: (v) => v.uv,
+  JOINTS_0: (v) => four(v.bones).map(([j]) => j),
+  WEIGHTS_0: (v) => four(v.bones).map(([, w]) => w),
+}
+
+/** The vertex `t` of the way from `a` to `b`. */
+function between(a, b, t) {
+  const bones = new Map(a.bones.map(([j, w]) => [j, 0]))
+  for (const [v, share] of [[a, 1 - t], [b, t]]) for (const [j, w] of v.bones) bones.set(j, (bones.get(j) ?? 0) + w * share)
+  return { at: a.at.clone().lerp(b.at, t), normal: a.normal.clone().lerp(b.normal, t).normalize(), uv: a.uv.map((x, k) => x + (b.uv[k] - x) * t), bones: [...bones] }
 }
 
 /**
@@ -411,8 +493,7 @@ export async function replaceHands(doc, hands, { scale, turn, cut, shaded }) {
  */
 export function twistArms(doc) {
   const skin = doc.getRoot().listSkins()[0]
-  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0]
-  const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((name) => prim.getAttribute(name))
+  const skins = doc.getRoot().listMeshes().map((mesh) => ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((name) => mesh.listPrimitives()[0].getAttribute(name)))
   const bind = skin.getInverseBindMatrices()
   const matrices = skin.listJoints().map((_, i) => bind.getElement(i, []))
   const origin = (bone) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(matrices[bone]).invert())
@@ -426,7 +507,7 @@ export function twistArms(doc) {
       skin.addJoint(joint)
       return matrices.push(matrices[arm]) - 1
     })
-    for (let i = 0; i < position.getCount(); i++) {
+    for (const [position, joints, weights] of skins) for (let i = 0; i < position.getCount(); i++) {
       const bones = new Map()
       joints.getElement(i, []).forEach((j, k) => bones.set(j, (bones.get(j) ?? 0) + weights.getElement(i, [])[k]))
       const weight = bones.get(arm)

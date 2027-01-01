@@ -807,9 +807,9 @@ button {
 .shop {
   position: fixed;
   left: 24px;
-  top: min(300px, 100vh - 500px);
   padding: 10px 14px 14px;
   background: #0b0a09e8;
+  opacity: 0.8;
   line-height: 1.2;
   pointer-events: none;
 }
@@ -824,7 +824,7 @@ button {
 
 .shop ul {
   display: grid;
-  grid-template-columns: repeat(5, 168px);
+  grid-template-columns: repeat(4, 168px);
   gap: 10px;
   margin: 0;
   padding: 0;

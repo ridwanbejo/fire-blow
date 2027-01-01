@@ -2,7 +2,7 @@ import { Canvas, useFrame, useLoader } from '@react-three/fiber'
 import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BackSide, LinearFilter, type Mesh, SRGBColorSpace, TextureLoader } from 'three'
 import { sfx, unlockAudio } from './audio.ts'
-import { GOODS, type Line, MapGame, SHOP_KEYS, TrainingGame, type View } from './Game.tsx'
+import { type Line, MapGame, SHELVES, TrainingGame, type View } from './Game.tsx'
 import { holdsAll } from './flags.ts'
 import { type Character, type Settings, type Standing, money, rank, roster, winningTeam } from './match.ts'
 import { Choices } from './Menu.tsx'
@@ -88,9 +88,10 @@ const KINDS: [GrenadeKind, string][] = [['hand', 'Hand grenade'], ['smoke', 'Smo
 const amount = (n: number) => (n === Infinity ? '∞' : n)
 const mode = (shots: number) => (shots === Infinity ? 'full auto' : shots > 1 ? `${shots}-round burst` : 'single')
 
-/** A picture of everything for sale. The mouse aims, so things are bought with the keys of the top row. */
-function Shop({ view: { you, guns, room, grenades, medkits } }: { view: View }) {
-  const goods = GOODS.map((good) => {
+/** The shelves, then a picture of everything on one. The mouse aims, so things are bought with the keys of the top row. */
+function Shop({ view: { you, shelf, guns, room, grenades, medkits } }: { view: View }) {
+  const open = shelf === undefined ? undefined : SHELVES[shelf]
+  const goods = open?.goods.map((good) => {
     if ('ammo' in good) {
       const { name, rounds, price, capacity } = AMMO[good.ammo]
       return { name, picture: `${good.ammo}-ammo`, amount: `${rounds} rounds`, price, full: room[good.ammo] <= 0 && `Most you can carry: ${capacity}` }
@@ -108,14 +109,23 @@ function Shop({ view: { you, guns, room, grenades, medkits } }: { view: View }) 
     return { name: KINDS.find(([kind]) => kind === good.grenade)![1], picture: `${good.grenade}-grenade`, amount: `You have ${has} of ${max}`, price, full: has >= max && `Most you can carry: ${max}` }
   })
   return (
-    <aside className="shop">
+    // Below the list of guns, however long it is.
+    <aside className="shop" style={{ top: Math.max(300, 166 + 34 * guns.length) }}>
       <h2>
-        Shop <span>${money(you)}</span>
+        {open?.name ?? 'Shop'} <span>${money(you)}</span>
       </h2>
       <ul>
-        {goods.map(({ name, picture, amount, price, full }, i) => (
+        {!goods &&
+          SHELVES.map(({ name, picture }, i) => (
+            <li key={name}>
+              <kbd>{i + 1}</kbd>
+              <img src={`/shop/${picture}.webp`} alt="" />
+              <h3>{name}</h3>
+            </li>
+          ))}
+        {goods?.map(({ name, picture, amount, price, full }, i) => (
           <li key={name} className={full || money(you) < price ? 'out' : ''}>
-            <kbd>{Object.values(SHOP_KEYS)[i]}</kbd>
+            <kbd>{i + 1}</kbd>
             <img src={`/shop/${picture}.webp`} alt="" />
             <h3>{name}</h3>
             <p>{full || amount}</p>

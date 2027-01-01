@@ -27,7 +27,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 | F | flash grenade: hold to get it ready, let go to throw |
 | Q | use the medical kit |
 | E | pick up ammo or a gun |
-| H | open or close the shop; while it is open 1 to 9, 0, - = [ and ] buy what the pictures show |
+| H | open or close the shop; while it is open a number chooses a shelf, the next number buys (`SHELVES` in `src/Game.tsx`) |
 | Tab | show or hide the ranking |
 | Mouse wheel | scroll the event log |
 | V | camera: third person / first person |
@@ -44,7 +44,7 @@ Open the address it prints. Esc pauses and frees the mouse.
   | Scout .308 (sniper rifle) | 3000 | 100 | 100 | 85 | 5 | bolt action, 1.1 s; zooms in two steps |
   | Vektor-91 (5.56 mm) | 2000 | 22 | 22 | 22 | 30 | full auto, single; 700 a minute; one zoom step |
   | Alpen-556 (5.56 mm) | 2200 | 25 | 25 | 25 | 30 | full auto, single; 715 a minute; one zoom step |
-  | Volga-30 (sniper rifle) | 2500 | 100 | 50 | 30 | 5 | bolt action, 1.3 s; one zoom step |
+  | Volga-30 (sniper rifle) | 2500 | 100 | 50 | 30 | 5 | bolt action, 1.3 s; zooms in two steps, the second twice as near |
   | Tundra-SR (sniper rifle) | 4000 | 100 | 100 | 80 | 5 | bolt action, 1.4 s; zooms in three steps |
 
 - One can carry one of each. Whoever is killed drops all but the pistol, with the ammo for them. Up to 16 guns lie around; the oldest goes first.
@@ -136,7 +136,7 @@ which the game does not load itself.
 It needs the ten rigged and repainted characters (`police-animated.glb`, `rioter-animated.glb` and `<name>-animated.glb` for each name in `RIGGED`) in `characters/painted`,
 and the map files in `maps`.
 Those ten are not in `Released`: their faces and clothes were painted from the reference pictures onto the models there, which stay as they are.
-It also replaces the hands of all characters, whose fingers cannot move, with hands that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and bolts. `scripts/hands.mjs` checks the hands against the
+It also replaces the hands of all characters, whose fingers cannot move, with the hands and bare arms of MakeHuman's human model (`scripts/hands`, CC0) that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and bolts. `scripts/hands.mjs` checks the hands against the
 shape of the weapon and stops if a finger goes more than 3 mm into it; `src/grip.ts` sets where the hands go. Two extra bones per forearm (`twistArms`) spread the turn of the hand from wrist to elbow.
 `scripts/desert.mjs` gives the desert maps their depth: uneven plaster, stains, window frames and shutters, roof beams, bare bricks,
 relief from the pictures, and shade in the corners. `scripts/tank.mjs` builds the water tanks. Trucks are left out of the maps until there is a proper car model. It also moves each staircase so that its platform does not hang over the steps.

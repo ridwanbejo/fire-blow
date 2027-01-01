@@ -202,15 +202,17 @@ async function shrink(doc, ratio, size) {
 
 /** Adds a coarse copy of the body on the same skeleton, for characters that are far away. */
 function addLowDetail(doc) {
-  const node = doc.getRoot().listNodes().find((n) => n.getMesh())
-  const high = node.getMesh().setName('high')
-  const low = doc.createMesh('low')
-  const prim = high.listPrimitives()[0].clone()
-  // A clone shares the hand shapes, and simplifying would then cut those of the full body as well.
-  for (const target of prim.listTargets()) prim.removeTarget(target).addTarget(target.clone())
-  low.addPrimitive(simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.12, error: 0.02 }))
-  node.setName('high')
-  node.getParentNode().addChild(doc.createNode('low').setMesh(low).setSkin(node.getSkin()))
+  const [body, hands] = doc.getRoot().listNodes().filter((n) => n.getMesh())
+  body.setName('high').getMesh().setName('high')
+  // Keeps every wrinkle that shows, in half of the triangles.
+  simplifyPrimitive(hands.getMesh().listPrimitives()[0], { simplifier: MeshoptSimplifier, ratio: 0.5, error: 0.0005 })
+  for (const [node, name, ratio] of [[body, 'low', 0.12], [hands, 'low-hands', 0.15]]) {
+    const prim = node.getMesh().listPrimitives()[0].clone()
+    // A clone shares the hand shapes, and simplifying would then cut those of the full body as well.
+    for (const target of prim.listTargets()) prim.removeTarget(target).addTarget(target.clone())
+    const low = doc.createMesh(name).addPrimitive(simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: 0.02 }))
+    node.getParentNode().addChild(doc.createNode(name).setMesh(low).setSkin(node.getSkin()))
+  }
 }
 
 const pistol = await io.read(join(src, 'items/weapons/9mm-pistol.glb'))
@@ -255,30 +257,32 @@ for (const name of CLIPS) retarget(police, rest, name)
 // The source material is alpha-blended and fully metallic: the body sorts wrongly and reads see-through.
 for (const m of police.getRoot().listMaterials()) m.setAlphaMode('OPAQUE').setMetallicFactor(0).setRoughnessFactor(0.85)
 await cleanArmNormals(police)
-await replaceHands(police, hands, { scale: 1.8 / 0.896, turn: 0, cut: { Left: 0.03, Right: 0.01 } })
-twistArms(police)
+const addHands = await replaceHands(police, hands, { scale: 1.8 / 0.896, turn: 0, sleeves: { Left: { at: -0.113, short: true }, Right: { at: -0.113, short: true } } })
 await shrink(police, 0.12, PAINTED)
+await addHands()
+twistArms(police)
 addLowDetail(police)
 await io.write(join(out, 'police.glb'), police)
 
-// These come rigged with the motions already on their own bones. `cut`: metres below the wrist bone where the new hand begins.
+// These come rigged with the motions already on their own bones. `sleeve`: metres past the wrist bone where it ends, or past the elbow if it is `short`.
 const RIGGED = {
-  rioter: { height: 0.888, cut: 0.018 },
-  'nl-police': { height: 0.897, cut: 0.018 },
-  'za-police': { height: 0.897, cut: 0.018 },
-  'jp-police': { height: 0.898, cut: 0.018 },
-  'jo-police': { height: 0.897, cut: 0.018 },
-  'rioter-2': { height: 0.894, cut: 0.022, shaded: true },
-  'rioter-3': { height: 0.895, cut: 0.018 },
-  'rioter-4': { height: 0.892, cut: 0.018 },
-  'rioter-5': { height: 0.895, cut: 0.018 },
+  rioter: { height: 0.888, sleeve: 0.007 },
+  'nl-police': { height: 0.897, sleeve: -0.005 },
+  'za-police': { height: 0.897, sleeve: -0.058, short: true, tone: 'dark' },
+  'jp-police': { height: 0.898, sleeve: -0.08, short: true },
+  'jo-police': { height: 0.897, sleeve: 0.006 },
+  'rioter-2': { height: 0.894, sleeve: 0.008 },
+  'rioter-3': { height: 0.895, sleeve: 0.008 },
+  'rioter-4': { height: 0.892, sleeve: 0.006 },
+  'rioter-5': { height: 0.895, sleeve: 0.007 },
 }
-for (const [name, { height, cut, shaded }] of Object.entries(RIGGED)) {
+for (const [name, { height, sleeve, short, tone }] of Object.entries(RIGGED)) {
   const character = await io.read(join(src, `characters/painted/${name}-animated.glb`))
   for (const a of character.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) drop(a)
-  await replaceHands(character, hands, { scale: 1.8 / height, turn: Math.PI, cut: { Left: cut, Right: cut }, shaded })
-  twistArms(character)
+  const addHands = await replaceHands(character, hands, { scale: 1.8 / height, turn: Math.PI, sleeves: { Left: { at: sleeve, short }, Right: { at: sleeve, short } }, tone })
   await shrink(character, 0.09, PAINTED)
+  await addHands()
+  twistArms(character)
   addLowDetail(character)
   await io.write(join(out, `${name}.glb`), character)
 }

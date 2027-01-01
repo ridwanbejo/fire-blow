@@ -43,7 +43,7 @@ export const CREDITS: Record<string, Credit[]> = {
     { name: 'Flash grenade, US-556A2, Type-47, Scout .308', role: '3D models, exported from ComfyUI, after photos on Wikipedia (repainted, markings removed)' },
     { name: 'Vektor-91, Alpen-556, Volga-30, Tundra-SR', role: '3D models, exported from ComfyUI (repainted, markings removed)' },
     { name: 'Hand grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
-    { name: 'Hands', role: 'generic hands of @webxr-input-profiles/assets, by Amazon', license: 'MIT', url: 'https://github.com/immersive-web/webxr-input-profiles' },
+    { name: 'Hands', role: 'hands and arms of the MakeHuman base mesh, by the MakeHuman team', license: 'CC0 1.0', url: 'https://github.com/makehumancommunity/makehuman' },
     { name: 'tg_garden1, tg_garden2, tg_garden3', role: 'maps' },
     { name: 'wz_desert1, wz_desert2', role: 'maps' },
     { name: 'Patchy grass', role: 'ground texture, ambientCG Ground037', license: 'CC0', url: 'https://ambientcg.com/view?id=Ground037' },

@@ -17,41 +17,41 @@ export const toGun = (p: Vector3) => p.clone().sub(GRIP).multiplyScalar(GUN_SCAL
 type Hold = Record<'Left' | 'Right', { at: Vector3; turn: Euler }>
 export const HOLD: Record<GunKind, Hold> = {
   pistol: {
-    Right: { at: new Vector3(0.0357, -0.0211, 0.1007), turn: new Euler(0.059, -0.017, 0.094) },
-    Left: { at: new Vector3(-0.0771, -0.0255, 0.0702), turn: new Euler(-0.323, -0.389, 0.204) },
+    Right: { at: new Vector3(0.0374, -0.0211, 0.0994), turn: new Euler(0.005, -0.051, 0.066) },
+    Left: { at: new Vector3(-0.0635, -0.0411, 0.0505), turn: new Euler(0.09, -0.23, -0.059) },
   },
   // The left hand lies under the handguard, or around the front grip, with the thumb up its left side.
   us: {
-    Right: { at: new Vector3(0.0319, 0.0006, 0.1089), turn: new Euler(0.045, -0.0779, 0.0267) },
-    Left: { at: new Vector3(-0.0901, 0.0426, -0.3123), turn: new Euler(-0.035, -1.006, 1.355) },
+    Right: { at: new Vector3(0.0283, 0.0061, 0.1121), turn: new Euler(0.026, -0.103, 0.13) },
+    Left: { at: new Vector3(-0.0516, 0.032, -0.3105), turn: new Euler(0.092, -0.86, 1.639) },
   },
   ru: {
-    Right: { at: new Vector3(0.0327, -0.0086, 0.0972), turn: new Euler(0.1502, -0.0395, 0.3051) },
-    Left: { at: new Vector3(-0.0844, 0.027, -0.2637), turn: new Euler(-0.176, -0.855, 1.243) },
+    Right: { at: new Vector3(0.0363, -0.0017, 0.092), turn: new Euler(0.023, -0.034, 0.107) },
+    Left: { at: new Vector3(-0.0557, 0.0084, -0.3031), turn: new Euler(0.049, -0.829, 1.599) },
   },
   sniper: {
-    Right: { at: new Vector3(0.0976, -0.0259, 0.0625), turn: new Euler(0.059, 0.501, -0.2067) },
-    Left: { at: new Vector3(-0.0789, 0.016, -0.237), turn: new Euler(-0.121, -0.72, 1.168) },
+    Right: { at: new Vector3(0.0966, -0.0258, 0.0576), turn: new Euler(-0.006, 0.513, -0.302) },
+    Left: { at: new Vector3(-0.0592, -0.0032, -0.3036), turn: new Euler(0.083, -0.962, 1.576) },
   },
   'at-bullpup': {
-    Right: { at: new Vector3(0.0483, -0.0065, 0.0608), turn: new Euler(0.01, 0.013, 0.035) },
-    Left: { at: new Vector3(-0.0564, -0.038, -0.1538), turn: new Euler(0.229, -0.203, -0.046) },
+    Right: { at: new Vector3(0.053, -0.0176, 0.0465), turn: new Euler(0.126, 0.093, 0.039) },
+    Left: { at: new Vector3(-0.0545, -0.0431, -0.1665), turn: new Euler(0.269, -0.218, -0.061) },
   },
   'ru-bullpup': {
-    Right: { at: new Vector3(0.0668, -0.0143, 0.0781), turn: new Euler(0.219, 0.182, 0.082) },
-    Left: { at: new Vector3(-0.0777, 0.002, -0.1258), turn: new Euler(0.027, -0.984, 1.427) },
+    Right: { at: new Vector3(0.0634, -0.0095, 0.0738), turn: new Euler(0.178, 0.084, 0.083) },
+    Left: { at: new Vector3(-0.0523, 0.0013, -0.1549), turn: new Euler(-0.051, -0.831, 1.5) },
   },
   'ru-sniper': {
-    Right: { at: new Vector3(0.0696, -0.0125, 0.0756), turn: new Euler(-0.151, 0.21, -0.018) },
-    Left: { at: new Vector3(-0.0905, -0.0143, -0.3278), turn: new Euler(-0.01, -1.059, 1.379) },
+    Right: { at: new Vector3(0.0639, -0.014, 0.071), turn: new Euler(-0.222, 0.174, -0.158) },
+    Left: { at: new Vector3(-0.0613, -0.0143, -0.3536), turn: new Euler(0.014, -0.748, 1.427) },
   },
   'uk-sniper': {
-    Right: { at: new Vector3(0.0753, 0.0002, 0.0551), turn: new Euler(-0.225, 0.255, 0.219) },
-    Left: { at: new Vector3(-0.0777, -0.0104, -0.268), turn: new Euler(-0.052, -0.96, 1.466) },
+    Right: { at: new Vector3(0.0857, -0.0004, 0.0645), turn: new Euler(-0.322, 0.254, 0.219) },
+    Left: { at: new Vector3(-0.0636, -0.0124, -0.2685), turn: new Euler(-0.045, -0.867, 1.562) },
   },
 }
 /** Middle of the grenades in gun space: they take the place of the pistol in the right hand. */
-export const GRENADE_AT: Record<GrenadeKind, Vector3> = { hand: new Vector3(-0.0055, -0.012, -0.012), smoke: new Vector3(-0.018, 0, -0.018), flash: new Vector3(-0.0125, 0, -0.014) }
+export const GRENADE_AT: Record<GrenadeKind, Vector3> = { hand: new Vector3(-0.0113, -0.0076, 0.0085), smoke: new Vector3(-0.0171, -0.0072, -0.0061), flash: new Vector3(-0.0085, -0.0128, 0.0006) }
 /** Direction of a hand in gun space. In the rest pose fingers hang down; here they point down the barrel, thumbs on top. */
 export const handTurn = (gun: GunKind, side: 'Left' | 'Right') =>
   new Quaternion().setFromEuler(HOLD[gun][side].turn).multiply(new Quaternion().setFromAxisAngle(RIGHT, Math.PI / 2))

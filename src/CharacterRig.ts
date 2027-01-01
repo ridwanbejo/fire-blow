@@ -36,6 +36,8 @@ const THROW = { clip: 'grenade-throw', from: 0.75, release: 2.05, to: 2.6, rate:
 const THROW_TIME = (THROW.to - THROW.from) / THROW.rate
 const THROW_HOLD = (THROW.release - THROW.from) / THROW.rate
 const THROW_READY = 0.6 // seconds until the pin is out and the arm is back, where one can wait
+const SQUARE = 0.5 // radians the chest turns to the target with a pistol
+const FREE_REACH = 0.42 // metres between shoulder and wrist at which an arm still looks relaxed
 const FALL_BLEND = 0.25 // seconds from the last pose into the dying clip
 
 const STAND = 'pistol-idle'
@@ -196,6 +198,7 @@ export class CharacterRig {
   /** How far the arms are in the throwing clip instead of on the pistol. */
   private thrown = 0
   private recoil = 0
+  private pistolHand = new Vector3()
   private jolt = { axis: new Vector3(1, 0, 0), angle: 0, speed: 0 }
   /** The bones as the clips left them. The mixer skips unchanged values, so they are put back before each update. */
   private pose: { bone: Object3D; position: Vector3; quaternion: Quaternion }[]
@@ -364,9 +367,25 @@ export class CharacterRig {
       .multiply(rest.setPosition(0, 0, 0))
   }
 
+  /** Rolls the forearm until the elbow bends like a hinge. The motions roll it up to half a turn further, which would wring the skin there. */
+  private turnElbow(side: 'Left' | 'Right') {
+    const [shoulder, elbow, hand] = ['Arm', 'ForeArm', 'Hand'].map((part) => this.bone(side + part).getWorldPosition(new Vector3()))
+    const along = hand.sub(elbow).normalize()
+    const bend = elbow.sub(shoulder).normalize().cross(along) // as long as the sine of the angle
+    const { bones, boneInverses } = this.skin.skeleton
+    const forearm = this.bone(`${side}ForeArm`)
+    const ahead = new Vector3(0, 0, -1).applyAxisAngle(UP, this.build.turn)
+    // Both arms hang down in the rest pose, where the hinge points to the left.
+    const hinge = new Vector3().crossVectors(new Vector3(0, -1, 0), ahead).transformDirection(boneInverses[bones.indexOf(forearm as Bone)]).applyQuaternion(forearm.getWorldQuaternion(new Quaternion()))
+    hinge.addScaledVector(along, -hinge.dot(along))
+    const off = Math.atan2(hinge.clone().cross(bend).dot(along), hinge.dot(bend))
+    rotateWorld(forearm, new Quaternion().setFromAxisAngle(along, off * smoothstep(bend.length(), 0.1, 0.4)))
+  }
+
   /** Sets the hand's direction. The skin of the forearm takes the twist bit by bit from the elbow to the wrist, as a real one does. */
   private turnHand(side: 'Left' | 'Right', quat: Quaternion) {
     const hand = this.bone(`${side}Hand`)
+    this.turnElbow(side)
     setWorldQuaternion(hand, quat)
     const { y, w } = hand.quaternion
     const twist = new Quaternion(0, y, 0, w).normalize()
@@ -383,6 +402,12 @@ export class CharacterRig {
     const right = RIGHT.clone().applyQuaternion(this.root.quaternion)
     const third = new Quaternion().setFromAxisAngle(right, pitch / 3)
     for (const name of ['Spine', 'Spine1', 'Spine2']) rotateWorld(this.bone(name), third)
+    // The pistol clips stand sideways, which folds the left arm. Square to the target both arms reach forward; head and gun hand stay where they were.
+    this.bone('RightHand').getWorldPosition(this.pistolHand)
+    const square = new Quaternion().setFromAxisAngle(UP, (SQUARE / 3) * (1 - this.long) * (1 - this.thrown))
+    for (const name of ['Spine', 'Spine1', 'Spine2']) rotateWorld(this.bone(name), square)
+    const back = new Quaternion().setFromAxisAngle(UP, (-SQUARE / 2) * (1 - this.long) * (1 - this.thrown))
+    for (const name of ['Neck', 'Head']) rotateWorld(this.bone(name), back)
     const jerk = new Quaternion().setFromAxisAngle(this.jolt.axis, this.jolt.angle)
     for (const name of ['Spine1', 'Neck']) rotateWorld(this.bone(name), jerk)
   }
@@ -395,7 +420,7 @@ export class CharacterRig {
 
   /** Switches between the full mesh and the coarse one for a distance. */
   showDetail(near: boolean) {
-    for (const mesh of this.meshes) mesh.visible = (mesh.name === 'high') === near
+    for (const mesh of this.meshes) mesh.visible = mesh.name.startsWith('high') === near
   }
 
   /** Stops what the character was doing and starts the dying clip. */
@@ -615,6 +640,17 @@ export class CharacterRig {
     }
   }
 
+  /** Guns are farther ahead in first person, beyond the reach of the arm. Its shoulder, out of view, then comes along. */
+  private stretch(side: 'Left' | 'Right', target: Vector3) {
+    const arm = this.bone(`${side}Arm`)
+    const from = arm.getWorldPosition(new Vector3())
+    from.y -= Math.min(0.12, 2 * Math.max(0, target.distanceTo(from) - FREE_REACH)) // and stays below the picture
+    const short = target.distanceTo(from) - FREE_REACH
+    if (short <= 0) return
+    arm.position.copy(arm.parent!.worldToLocal(from.addScaledVector(target.clone().sub(from).normalize(), short)))
+    arm.updateMatrixWorld(true)
+  }
+
   /** Recoil and reload move the gun hand; the left hand then follows the gun, or the magazine. */
   private placeArms(pitch: number, firstPerson: boolean) {
     const t = this.reloadLeft > 0 ? 1 - this.reloadLeft / this.reloadTime : 0
@@ -630,13 +666,14 @@ export class CharacterRig {
     const sinceThrow = THROW_TIME - this.throwLeft
     const inView = firstPerson && this.throwLeft > 0 ? between(FIRST_PERSON_THROW, sinceThrow) : view.clone().add(HOLD[this.held].Right.at)
     const back = this.throwLeft > 0 && firstPerson ? smoothstep(sinceThrow, 0.5, 0.82) - 1.6 * smoothstep(sinceThrow, 0.82, 1.1) + 0.6 * smoothstep(sinceThrow, 1.1, THROW_TIME) : 0
-    const gunHand = firstPerson ? inView.applyQuaternion(look).add(this.eye) : hand.getWorldPosition(new Vector3())
+    const gunHand = firstPerson ? inView.applyQuaternion(look).add(this.eye) : this.pistolHand.clone()
     // The run clips let the muzzle wander, so the hand is set to whatever keeps the gun on the crosshair.
     const gunTurn = look.multiply(this.gun.quaternion.clone().invert())
     const offset = new Vector3(-0.02 * lowered, (firstPerson ? lerp(0.05, -0.06, this.long) : -0.03) * lowered + 0.02 * this.recoil - 0.22 * away, lerp(0.12, -0.04, this.long) * lowered + kick[1] * this.recoil)
     gunHand.add(offset.applyQuaternion(aim))
     const tilt = new Quaternion().setFromEuler(new Euler(lerp(0.35, 0.22, this.long) * lowered + kick[0] * this.recoil + 0.9 * back - 0.7 * away, 0, -0.45 * lowered))
     gunTurn.premultiply(aim.clone().multiply(tilt).multiply(aim.clone().invert()))
+    if (firstPerson) this.stretch('Right', gunHand)
     reach(this.bone('RightArm'), this.bone('RightForeArm'), hand, gunHand, new Vector3(0, -0.05, 0))
     this.turnHand('Right', gunTurn)
 
@@ -669,6 +706,7 @@ export class CharacterRig {
       const pulled = belt.clone().add(new Vector3(-0.1, 0, 0))
       pos.lerp(ring, smoothstep(sinceThrow, 0, 0.18)).lerp(pulled, smoothstep(sinceThrow, 0.3, 0.6)).lerp(gripHand, smoothstep(sinceThrow, 1.1, THROW_TIME))
     }
+    if (firstPerson) this.stretch('Left', pos)
     reach(this.bone('LeftArm'), this.bone('LeftForeArm'), left, pos, new Vector3(0, -0.1, 0))
     this.turnHand('Left', quat)
 

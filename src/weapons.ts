@@ -40,7 +40,7 @@ export const GUNS: Record<GunKind, Weapon> = {
   sniper: { name: 'Scout .308', ammo: 'sniper', price: 3000, damage: { head: 100, body: 100, limb: 85 }, weight: 4.6, magazine: 5, reserve: 20, range: 800, bullet: 0.0078, cycle: 1.1, modes: [1], reload: 2.2, kick: [1.9, 0.3], zoom: [14, 5] },
   'ru-bullpup': { name: 'Vektor-91', ammo: 'rifle', price: 2000, damage: { head: 22, body: 22, limb: 22 }, weight: 3.4, magazine: 30, reserve: 60, range: 400, bullet: 0.0056, cycle: 60 / 700, modes: [Infinity, 1], reload: 2.7, kick: [0.42, 0.22], zoom: [26] },
   'at-bullpup': { name: 'Alpen-556', ammo: 'rifle', price: 2200, damage: { head: 25, body: 25, limb: 25 }, weight: 4.1, magazine: 30, reserve: 60, range: 500, bullet: 0.0056, cycle: 60 / 715, modes: [Infinity, 1], reload: 2.6, kick: [0.33, 0.12], zoom: [22] },
-  'ru-sniper': { name: 'Volga-30', ammo: 'sniper', price: 2500, damage: { head: 100, body: 50, limb: 30 }, weight: 4.3, magazine: 5, reserve: 20, range: 800, bullet: 0.0079, cycle: 1.3, modes: [1], reload: 2.8, kick: [2, 0.35], zoom: [17] },
+  'ru-sniper': { name: 'Volga-30', ammo: 'sniper', price: 2500, damage: { head: 100, body: 50, limb: 30 }, weight: 4.3, magazine: 5, reserve: 20, range: 800, bullet: 0.0079, cycle: 1.3, modes: [1], reload: 2.8, kick: [2, 0.35], zoom: [17, 8.5] },
   'uk-sniper': { name: 'Tundra-SR', ammo: 'sniper', price: 4000, damage: { head: 100, body: 100, limb: 80 }, weight: 6.9, magazine: 5, reserve: 20, range: 1500, bullet: 0.0086, cycle: 1.4, modes: [1], reload: 2.6, kick: [2.3, 0.35], zoom: [14, 7, 3.5] },
 }
 export const GUN_KINDS = Object.keys(GUNS) as GunKind[]

@@ -34,14 +34,18 @@ const LOG_LINES = 200 // the event log forgets older ones
 const ARM_LENGTH = 1.8 // how close one must be to pick something up
 const UP = new Vector3(0, 1, 0)
 const SUN = new Vector3(6, 12, 5).multiplyScalar(2)
-const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', 'KeyC', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
+const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', 'KeyC', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
 
 const THROWS: Record<string, GrenadeKind> = { KeyG: 'hand', KeyT: 'smoke', KeyF: 'flash' }
-/** The shop, in the order of its number keys, 0 last. */
-export const GOODS: ({ ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind } | { medkits: number })[] = [{ ammo: 'pistol' }, { grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }, { gun: 'us' }, { gun: 'ru' }, { ammo: 'rifle' }, { gun: 'sniper' }, { ammo: 'sniper' }, { medkits: 1 }, ...(['ru-bullpup', 'at-bullpup', 'ru-sniper', 'uk-sniper'] as const).map((gun) => ({ gun }))]
-/** The keys of the shop, in the order of the goods, and what is printed on them. */
-export const SHOP_KEYS = { Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']' }
-const buy = (you: Fighter, good: (typeof GOODS)[number]) => ('ammo' in good ? you.buyAmmo(good.ammo) : 'gun' in good ? you.buyGun(good.gun) : 'medkits' in good ? you.buyMedkit() : you.buyGrenade(good.grenade))
+type Good = { ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind } | { medkits: number }
+/** The shop: the number keys choose a shelf, and then what is on it, in this order. `picture` stands for the shelf. */
+export const SHELVES: { name: string; picture: string; goods: Good[] }[] = [
+  { name: 'Ammo & Kit', picture: 'rifle-ammo', goods: [{ ammo: 'pistol' }, { ammo: 'rifle' }, { ammo: 'sniper' }, { medkits: 1 }] },
+  { name: 'Grenades', picture: 'hand-grenade', goods: [{ grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }] },
+  { name: 'Rifles', picture: 'us-rifle', goods: [{ gun: 'us' }, { gun: 'ru' }, { gun: 'ru-bullpup' }, { gun: 'at-bullpup' }] },
+  { name: 'Snipers', picture: 'sniper-rifle', goods: [{ gun: 'sniper' }, { gun: 'ru-sniper' }, { gun: 'uk-sniper' }] },
+]
+const buy = (you: Fighter, good: Good) => ('ammo' in good ? you.buyAmmo(good.ammo) : 'gun' in good ? you.buyGun(good.gun) : 'medkits' in good ? you.buyMedkit() : you.buyGrenade(good.grenade))
 
 /** A line of the event log: plain words, and words in the colour of a side. */
 export interface Line {
@@ -74,6 +78,8 @@ export interface View {
   /** What lies within reach. */
   canPick?: string
   shop: boolean
+  /** The shelf of `SHELVES` one looks at, before that all of them. */
+  shelf?: number
   /** The ranking table is open. */
   board: boolean
   /** An enemy in range is under the crosshair. */
@@ -338,6 +344,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       /** Seconds left of the slow motion that closes the match. */
       ending: ENDING,
       shop: false,
+      shelf: undefined as number | undefined,
       board: false,
       over: false,
     }
@@ -419,14 +426,18 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       if (e.code === 'KeyV') g.firstPerson = !g.firstPerson
       if (e.code === 'KeyH' && !training) {
         g.shop = !g.shop
+        g.shelf = undefined
         g.nextView = 0
       }
       if (e.code === 'Tab') {
         g.board = !g.board
         g.nextView = 0
       }
-      const digit = Object.keys(SHOP_KEYS).indexOf(e.code)
-      if (digit >= 0 && (g.shop ? buy(g.you, GOODS[digit]) : g.you.equip(GUN_KINDS[digit]))) {
+      const digit = e.code.startsWith('Digit') ? Number(e.code.at(-1)) - 1 : -1
+      if (g.shop && g.shelf === undefined) {
+        if (SHELVES[digit]) g.shelf = digit
+        g.nextView = 0
+      } else if (g.shop ? SHELVES[g.shelf!].goods[digit] && buy(g.you, SHELVES[g.shelf!].goods[digit]) : GUN_KINDS[digit] && g.you.equip(GUN_KINDS[digit])) {
         sfx.magazineIn()
         g.scoped = 0
         g.nextView = 0
@@ -874,6 +885,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         flags: g.flags.map(({ letter, owner, hold }) => ({ letter, owner, hold })),
         atFlag: atFlag && { letter: atFlag.letter, contested: around(atFlag).size > 1 },
         shop: g.shop,
+        shelf: g.shelf,
         board: g.board,
         canPick: find && (find.gun ? GUNS[find.gun.kind].name : AMMO[find.ammo!].name.toLowerCase()),
         onTarget: !dead && best !== undefined && best.fighter.health > 0 && !arena.smoky(you.rig.eye, best.hit.point),
