@@ -2,7 +2,7 @@ import { Canvas, useFrame, useLoader } from '@react-three/fiber'
 import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BackSide, LinearFilter, type Mesh, SRGBColorSpace, TextureLoader } from 'three'
 import { sfx, unlockAudio } from './audio.ts'
-import { GOODS, type Line, MapGame, TrainingGame, type View } from './Game.tsx'
+import { GOODS, type Line, MapGame, SHOP_KEYS, TrainingGame, type View } from './Game.tsx'
 import { holdsAll } from './flags.ts'
 import { type Character, type Settings, type Standing, money, rank, roster, winningTeam } from './match.ts'
 import { Choices } from './Menu.tsx'
@@ -15,8 +15,8 @@ const CONTROLS = [
   ['Space', 'jump'],
   ['Mouse / trackpad', 'aim'],
   ['Left click', 'shoot (hold for full auto)'],
-  ['Right click', 'scope of the sniper rifle: near, far, off'],
-  ['1 2 3 4', 'pistol, US rifle, RU rifle, sniper rifle'],
+  ['Right click', 'scope: closer with each click, then off'],
+  ['1 to 8', 'choose a gun (number beside its name)'],
   ['B', 'burst or full auto / single shots'],
   ['R', 'reload'],
   ['G', 'hand grenade (hold, let go to throw)'],
@@ -88,7 +88,7 @@ const KINDS: [GrenadeKind, string][] = [['hand', 'Hand grenade'], ['smoke', 'Smo
 const amount = (n: number) => (n === Infinity ? '∞' : n)
 const mode = (shots: number) => (shots === Infinity ? 'full auto' : shots > 1 ? `${shots}-round burst` : 'single')
 
-/** A picture of everything for sale. The mouse aims, so things are bought with number keys. */
+/** A picture of everything for sale. The mouse aims, so things are bought with the keys of the top row. */
 function Shop({ view: { you, guns, room, grenades, medkits } }: { view: View }) {
   const goods = GOODS.map((good) => {
     if ('ammo' in good) {
@@ -115,7 +115,7 @@ function Shop({ view: { you, guns, room, grenades, medkits } }: { view: View }) 
       <ul>
         {goods.map(({ name, picture, amount, price, full }, i) => (
           <li key={name} className={full || money(you) < price ? 'out' : ''}>
-            <kbd>{(i + 1) % 10}</kbd>
+            <kbd>{Object.values(SHOP_KEYS)[i]}</kbd>
             <img src={`/shop/${picture}.webp`} alt="" />
             <h3>{name}</h3>
             <p>{full || amount}</p>
@@ -327,7 +327,7 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
               {view.countdown}
             </p>
           )}
-          {view.scoped ? <div className="scope" /> : <div className={`crosshair ${view.gun} ${view.onTarget ? 'on' : ''}`} />}
+          {view.scoped ? <div className="scope" /> : <div className={`crosshair ${GUNS[view.gun].ammo} ${view.gun} ${view.onTarget ? 'on' : ''}`} />}
           <div className="status">
             <div className={`health ${view.you.health <= 25 ? 'low' : ''}`} role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.you.health}>
               <span>{view.you.health}</span>

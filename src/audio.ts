@@ -85,6 +85,10 @@ const shots = {
   us: report(context, { crack: 3, thump: 1.4, low: 75, echo: 0.12 }),
   ru: report(context, { crack: 2.2, thump: 2.6, low: 52, echo: 0.16 }),
   sniper: report(context, { crack: 3.4, thump: 3.4, low: 40, echo: 0.42 }),
+  'ru-bullpup': report(context, { crack: 2.5, thump: 1.9, low: 62, echo: 0.14 }),
+  'at-bullpup': report(context, { crack: 3.2, thump: 1.6, low: 80, echo: 0.1 }),
+  'ru-sniper': report(context, { crack: 2.9, thump: 3.2, low: 46, echo: 0.36 }),
+  'uk-sniper': report(context, { crack: 3.6, thump: 4.2, low: 33, echo: 0.55 }),
 }
 /** All sounds go through here. It goes dull after a flash grenade. */
 const ears = context.createBiquadFilter()

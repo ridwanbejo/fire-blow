@@ -1,7 +1,7 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import { type DirectionalLight, Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, type Object3D, type PerspectiveCamera, PlaneGeometry, type PointLight, Quaternion, Ray, Raycaster, SkinnedMesh, Sprite, SpriteMaterial, Texture, Vector2, Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ammoBox } from './ammo-box.ts'
 import { Arena, greyMap, type Impact, physicsReady } from './arena.ts'
 import { sfx } from './audio.ts'
@@ -19,9 +19,8 @@ import { type Cloud, Smoke } from './smoke.ts'
 import { Flagpoles, graffiti, picture } from './scenery.ts'
 import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, SMOKE, blastDamage, flashSeconds, lob, speedWith } from './weapons.ts'
 
-export const MODELS = ['9mm-pistol', 'us-rifle', 'ru-rifle', 'sniper-rifle', 'hand-grenade', 'smoke-grenade', 'flash-grenade'].map((name) => `/models/${name}.glb`)
+export const MODELS = ['9mm-pistol', 'hand-grenade', 'smoke-grenade', 'flash-grenade', ...GUN_KINDS.slice(1).map((kind) => `${kind}-rifle`)].map((name) => `/models/${name}.glb`)
 const VIEW = 60 // degrees
-const SCOPE = [VIEW, 14, 5] // degrees seen without the scope and at its two steps, about 5 and 13 times closer
 const SIGN_RANGE = 15 // metres from which the name of a thing on the ground can be read
 const ELBOW_ROOM = 0.6 // closest two characters can get
 const SENSITIVITY = 0.0022
@@ -35,11 +34,13 @@ const LOG_LINES = 200 // the event log forgets older ones
 const ARM_LENGTH = 1.8 // how close one must be to pick something up
 const UP = new Vector3(0, 1, 0)
 const SUN = new Vector3(6, 12, 5).multiplyScalar(2)
-const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', 'KeyC', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
+const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', 'KeyC', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
 
 const THROWS: Record<string, GrenadeKind> = { KeyG: 'hand', KeyT: 'smoke', KeyF: 'flash' }
 /** The shop, in the order of its number keys, 0 last. */
-export const GOODS: ({ ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind } | { medkits: number })[] = [{ ammo: 'pistol' }, { grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }, { gun: 'us' }, { gun: 'ru' }, { ammo: 'rifle' }, { gun: 'sniper' }, { ammo: 'sniper' }, { medkits: 1 }]
+export const GOODS: ({ ammo: AmmoKind } | { grenade: GrenadeKind } | { gun: GunKind } | { medkits: number })[] = [{ ammo: 'pistol' }, { grenade: 'hand' }, { grenade: 'smoke' }, { grenade: 'flash' }, { gun: 'us' }, { gun: 'ru' }, { ammo: 'rifle' }, { gun: 'sniper' }, { ammo: 'sniper' }, { medkits: 1 }, ...(['ru-bullpup', 'at-bullpup', 'ru-sniper', 'uk-sniper'] as const).map((gun) => ({ gun }))]
+/** The keys of the shop, in the order of the goods, and what is printed on them. */
+export const SHOP_KEYS = { Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']' }
 const buy = (you: Fighter, good: (typeof GOODS)[number]) => ('ammo' in good ? you.buyAmmo(good.ammo) : 'gun' in good ? you.buyGun(good.gun) : 'medkits' in good ? you.buyMedkit() : you.buyGrenade(good.grenade))
 
 /** A line of the event log: plain words, and words in the colour of a side. */
@@ -267,7 +268,11 @@ export function MapGame(props: Omit<GameProps, 'map'>) {
 
 function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProps) {
   use(physicsReady)
-  const [pistol, us, ru, sniper, hand, smoke, flashbang] = useLoader(GLTFLoader, MODELS)
+  const models = useLoader(GLTFLoader, MODELS)
+  const [guns, grenades] = useMemo(() => {
+    const [pistol, hand, smoke, flash, ...rest] = models
+    return [Object.fromEntries(GUN_KINDS.map((kind, i) => [kind, i ? rest[i - 1] : pistol])) as unknown as Record<GunKind, GLTF>, { hand, smoke, flash }]
+  }, [models])
   // Only the characters that take part are loaded, and they go after the match.
   const looks = useMemo(() => [...new Set(entrants.map((who) => who.look))], [entrants])
   const urls = useMemo(() => looks.map((look) => `/models/${look}.glb`), [looks])
@@ -281,7 +286,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
   const game = useMemo(() => {
     const arena = new Arena(map)
     const rules = { respawns: settings.match !== 'deathmatch', respawn: settings.respawn, unlimited: training }
-    const fighters = entrants.map((who) => new Fighter(who, bodies[looks.indexOf(who.look)], { pistol, us, ru, sniper }, { hand, smoke, flash: flashbang }, arena, rules))
+    const fighters = entrants.map((who) => new Fighter(who, bodies[looks.indexOf(who.look)], guns, grenades, arena, rules))
     /** In team mode everyone enters in the area of their own team, elsewhere anywhere. */
     const area = (fighter: Fighter) => (settings.mode === 'team' ? arena.starts[fighter.team] : undefined)
     const placed: Vector3[] = []
@@ -336,7 +341,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       board: false,
       over: false,
     }
-  }, [settings, entrants, map, looks, bodies, pistol, us, ru, sniper, hand, smoke, flashbang, training])
+  }, [settings, entrants, map, looks, bodies, guns, grenades, training])
   useEffect(
     () => () => {
       game.arena.free()
@@ -391,7 +396,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     const [at, turn] = [rig.weapon.getWorldPosition(new Vector3()), rig.weapon.getWorldQuaternion(new Quaternion())]
     const chest = rig.bone('Spine2').getWorldPosition(new Vector3())
     for (const gun of fighter.dropGuns()) {
-      const thing = [us, ru, sniper][GUN_KINDS.indexOf(gun.kind) - 1].scene.clone()
+      const thing = guns[gun.kind].scene.clone()
       const from = game.arena.open(chest, at) ? at : chest
       const body = game.arena.toss(from, new Vector3(MathUtils.randFloatSpread(1.5), 1, MathUtils.randFloatSpread(1.5)), 'gun')
       body.setRotation(turn, true)
@@ -420,7 +425,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         g.board = !g.board
         g.nextView = 0
       }
-      const digit = e.code.startsWith('Digit') ? (Number(e.code.at(-1)) + 9) % 10 : -1
+      const digit = Object.keys(SHOP_KEYS).indexOf(e.code)
       if (digit >= 0 && (g.shop ? buy(g.you, GOODS[digit]) : g.you.equip(GUN_KINDS[digit]))) {
         sfx.magazineIn()
         g.scoped = 0
@@ -458,8 +463,8 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     const press = (e: MouseEvent) => {
       if (!locked()) return
       if (e.button === 0) g.trigger = true
-      else if (e.button === 2 && g.you.gun === 'sniper' && !g.you.rig.busy && !g.you.life.dead) {
-        g.scoped = (g.scoped + 1) % SCOPE.length
+      else if (e.button === 2 && g.you.weapon.zoom.length && !g.you.rig.busy && !g.you.life.dead) {
+        g.scoped = (g.scoped + 1) % (g.you.weapon.zoom.length + 1)
         g.nextView = 0
       }
     }
@@ -516,8 +521,8 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     sfx.shot(gun, shooter === game.you ? 1 : 1 / (1 + away / (gun === 'pistol' ? 6 : 12)))
     const muzzle = shooter.rig.muzzle.getWorldPosition(new Vector3())
     if (away < 40) effects.smoke(muzzle, direction)
-    if (gun !== 'pistol') effects.muzzle(muzzle, direction, gun === 'sniper' ? 1.7 : 1)
-    if (gun !== 'sniper') eject(shooter) // that one keeps it until the bolt opens
+    if (gun !== 'pistol') effects.muzzle(muzzle, direction, weapon.ammo === 'sniper' ? 1.7 : 1)
+    if (weapon.ammo !== 'sniper') eject(shooter) // those keep it until the bolt opens
     if (shooter === game.you) {
       const [up, side] = weapon.kick
       game.kick.upSpeed += up
@@ -711,7 +716,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     }
 
     const { dead } = you.life
-    if (dead || you.gun !== 'sniper' || you.rig.reloadLeft > 0) g.scoped = 0
+    if (dead || !you.weapon.zoom.length || you.rig.reloadLeft > 0) g.scoped = 0
     const firstPerson = (g.firstPerson || g.scoped > 0) && !dead
     const held = (...codes: string[]) => codes.some((c) => g.keys.has(c))
     const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus))
@@ -764,7 +769,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     you.rig.head.scale.setScalar(firstPerson ? 0.001 : 1)
     you.rig.root.visible = !g.scoped
     const lens = camera as PerspectiveCamera
-    lens.fov = SCOPE[g.scoped]
+    lens.fov = g.scoped ? you.weapon.zoom[g.scoped - 1] : VIEW
     lens.updateProjectionMatrix()
     const { aim } = you
     // Out for good: watch someone who is still in, a teammate if possible.

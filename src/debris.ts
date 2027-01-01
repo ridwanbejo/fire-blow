@@ -8,7 +8,7 @@ const SPARKS = 60
 const ROLL = 2.5 // seconds until a cartridge stays where it lies
 
 /** Length and radius of the empty cartridges in metres. */
-const CARTRIDGE: Record<GunKind, [long: number, wide: number]> = { pistol: [0.019, 0.0049], us: [0.045, 0.0048], ru: [0.039, 0.0056], sniper: [0.051, 0.006] }
+const CARTRIDGE: Record<GunKind, [long: number, wide: number]> = { pistol: [0.019, 0.0049], us: [0.045, 0.0048], ru: [0.039, 0.0056], sniper: [0.051, 0.006], 'ru-bullpup': [0.045, 0.0048], 'at-bullpup': [0.045, 0.0048], 'ru-sniper': [0.054, 0.0062], 'uk-sniper': [0.07, 0.0074] }
 
 interface Bit {
   body?: ReturnType<Arena['toss']>

@@ -5,7 +5,7 @@ import { type Flag, REACH, safe } from './flags.ts'
 import type { Difficulty } from './match.ts'
 import { RUN, WALK } from './locomotion.ts'
 import type { Spot, Step } from './nav.ts'
-import { type AmmoKind, FLASH, GRENADE, GRENADES, GUNS, type GrenadeKind, type GunKind, MEDKIT, SMOKE, speedWith } from './weapons.ts'
+import { type AmmoKind, FLASH, GRENADE, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, MEDKIT, SMOKE, speedWith } from './weapons.ts'
 
 const { randFloat, randFloatSpread } = MathUtils
 const UP = new Vector3(0, 1, 0)
@@ -20,8 +20,12 @@ const USE: Record<GunKind, { reach: number; near: number; spread: number }> = {
   us: { reach: 45, near: 1.5, spread: 0.8 },
   ru: { reach: 38, near: 1.4, spread: 1 },
   sniper: { reach: EYES, near: 2.5, spread: 0.45 },
+  'ru-bullpup': { reach: 42, near: 1.3, spread: 0.9 },
+  'at-bullpup': { reach: 45, near: 1.4, spread: 0.8 },
+  'ru-sniper': { reach: EYES, near: 2.5, spread: 0.5 },
+  'uk-sniper': { reach: EYES, near: 2.5, spread: 0.4 },
 }
-const WISHES: (GrenadeKind | GunKind)[] = ['hand', 'smoke', 'flash', 'us', 'ru', 'sniper']
+const WISHES: (GrenadeKind | GunKind)[] = ['hand', 'smoke', 'flash', ...GUN_KINDS.slice(1)]
 const isGun = (wish: GrenadeKind | GunKind): wish is GunKind => wish in GUNS
 const stock = (me: Fighter, gun: GunKind) => me.loaded[gun] + me.reserves[GUNS[gun].ammo]
 const HUNTERS = 3 // of one team after the same enemy, at most
@@ -113,9 +117,9 @@ export class Bot {
     this.saving = this.wish()
   }
 
-  /** What to buy next. The smart ones rather save for a gun. */
+  /** What to buy next: one rifle and one sniper rifle are enough. The smart ones rather save for a gun. */
   private wish() {
-    const wishes = WISHES.filter((w) => !isGun(w) || !this.me.guns.includes(w))
+    const wishes = WISHES.filter((w) => !isGun(w) || !this.me.guns.some((gun) => GUNS[gun].ammo === GUNS[w].ammo))
     const guns = wishes.filter(isGun)
     const from = this.skill.smart && guns.length && Math.random() < 0.5 ? guns : wishes
     return from[Math.floor(Math.random() * from.length)]
@@ -126,10 +130,11 @@ export class Bot {
     const { me, target } = this
     if (me.rig.busy) return
     const away = target ? distance(target.position, me.position) : 30
-    const far = me.gun === 'sniper' ? 16 : 24 // so that it does not keep changing
-    const order: GunKind[] = away > far ? ['sniper', 'us', 'ru'] : ['us', 'ru', 'sniper']
-    if (order[0] !== 'sniper' && me.gun === 'ru') order.reverse()
-    const best = order.find((gun) => me.guns.includes(gun) && stock(me, gun) > 0) ?? 'pistol'
+    const far = GUNS[me.gun].ammo === 'sniper' ? 16 : 24 // so that it does not keep changing
+    const first = away > far ? 'sniper' : 'rifle'
+    // The one in hand before others of its kind.
+    const rate = (gun: GunKind) => (gun === 'pistol' ? 0 : 1) + 2 * Number(GUNS[gun].ammo === first) + 0.5 * Number(gun === me.gun)
+    const best = me.guns.filter((gun) => stock(me, gun) > 0).sort((a, b) => rate(b) - rate(a))[0] ?? 'pistol'
     if (best !== me.gun) me.equip(best)
   }
 

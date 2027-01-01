@@ -345,10 +345,17 @@ button {
   transition: filter 0.2s;
 }
 
-/* Three abreast need more than their own width to be seen from head to toe. */
+/* Five abreast need more than their own width to be seen from head to toe. */
 .character:has(label:nth-child(3)) img {
-  width: 180%;
-  margin: 0 -40%;
+  width: 300%;
+  margin: 0 -100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+.character:has(label:nth-child(3)) label > span {
+  font-size: clamp(19px, 1.65vw, 24px);
+  line-height: 1.05;
 }
 
 .character label:has(:checked) {
@@ -580,7 +587,7 @@ button {
 }
 
 /* Rifles: a dot between four short lines. */
-.crosshair:is(.us, .ru) {
+.crosshair.rifle {
   width: 34px;
   height: 34px;
   background:
@@ -817,7 +824,7 @@ button {
 
 .shop ul {
   display: grid;
-  grid-template-columns: repeat(4, 168px);
+  grid-template-columns: repeat(5, 168px);
   gap: 10px;
   margin: 0;
   padding: 0;

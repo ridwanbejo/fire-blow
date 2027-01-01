@@ -8,7 +8,7 @@ import type { Flag } from './flags.ts'
 import { Life } from './life.ts'
 import { type Character, type Entrant, type Standing, money } from './match.ts'
 import type { Spot } from './nav.ts'
-import { AMMO, type AmmoKind, GRENADES, GUNS, type GrenadeKind, type GunKind, MEDKIT, type Weapon } from './weapons.ts'
+import { AMMO, type AmmoKind, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, MEDKIT, type Weapon } from './weapons.ts'
 
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
@@ -37,7 +37,7 @@ export class Fighter implements Standing {
   /** The one in the hands. */
   gun: GunKind = 'pistol'
   /** Rounds in each gun, and those besides. */
-  loaded: Record<GunKind, number> = { pistol: 0, us: 0, ru: 0, sniper: 0 }
+  loaded: Record<GunKind, number> = Object.fromEntries(GUN_KINDS.map((gun) => [gun, 0])) as Record<GunKind, number>
   reserves: Record<AmmoKind, number> = { pistol: 0, rifle: 0, sniper: 0 }
   /** Which of the ways to shoot is chosen. */
   mode = 0

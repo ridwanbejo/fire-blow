@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Group, Object3D, Ray, Vector3 } from 'three'
 import { findBone, hitBody } from './body.ts'
-import { GUNS, type GunKind } from './weapons.ts'
+import { GUNS, GUN_KINDS, type GunKind } from './weapons.ts'
 
 // Facing -Z with both hands held out in front of the face.
 const BONES: Record<string, [number, number, number]> = {
@@ -32,8 +32,9 @@ test('the pistol takes 75 at the head, 25 at the body, 10 at arms and legs, and 
   assert.equal(damageAt(0.6, 1.3), null)
 })
 
-test('rifles do as much to the head as to the body, and the sniper rifle kills with either', () => {
-  for (const [gun, vital, limb] of [['us', 40, 15], ['ru', 50, 20], ['sniper', 100, 85]] as const) {
-    assert.deepEqual([damageAt(0, 1.6, gun), damageAt(0, 1.25, gun), damageAt(-0.12, 0.3, gun)], [vital, vital, limb])
+test('what each rifle and sniper rifle takes at the head, the body and the limbs', () => {
+  const most = { us: [40, 40, 15], ru: [50, 50, 20], sniper: [100, 100, 85], 'ru-bullpup': [22, 22, 22], 'at-bullpup': [25, 25, 25], 'ru-sniper': [100, 50, 30], 'uk-sniper': [100, 100, 80] }
+  for (const gun of GUN_KINDS.slice(1) as (keyof typeof most)[]) {
+    assert.deepEqual([damageAt(0, 1.6, gun), damageAt(0, 1.25, gun), damageAt(-0.12, 0.3, gun)], most[gun])
   }
 })

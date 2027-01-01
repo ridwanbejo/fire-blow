@@ -19,7 +19,7 @@ import {
   Vector3,
 } from 'three'
 import { findBone } from './body.ts'
-import { BOLT, GRENADE_AT, GUN_SCALE, GUN_TURN, HOLD, handTurn, toGun } from './grip.ts'
+import { BOLT, type Bolt, GRENADE_AT, GUN_SCALE, GUN_TURN, HOLD, handTurn, toGun } from './grip.ts'
 import type { Look } from './match.ts'
 import { reach, rotateWorld, setWorldQuaternion } from './ik.ts'
 import { CLIP_SPEED, FOOTFALLS, type LegClip, gait, legsFor, passed } from './locomotion.ts'
@@ -74,12 +74,16 @@ interface Handling {
 }
 const HANDLING: Record<GunKind, Handling> = {
   pistol: { muzzle: toGun(new Vector3(-0.49, 0.22, -0.13)), palm: new Vector3(-0.02, -0.035, 0), well: toGun(new Vector3(0.33, -0.3, -0.03)), view: new Vector3(0.009, -0.109, -0.481), kick: [0.22, 0.05] },
-  us: { muzzle: new Vector3(0, 0.089, -0.712), palm: new Vector3(0, 0.042, -0.314), well: new Vector3(0, -0.08, -0.16), view: new Vector3(0.09, -0.245, -0.33), kick: [0.035, 0.022] },
-  ru: { muzzle: new Vector3(0, 0.035, -0.612), palm: new Vector3(0, 0.016, -0.311), well: new Vector3(0, -0.11, -0.22), view: new Vector3(0.09, -0.2, -0.29), kick: [0.06, 0.035] },
-  sniper: { muzzle: new Vector3(0, 0.07, -0.858), palm: new Vector3(0, 0.005, -0.269), well: new Vector3(0, -0.005, -0.18), view: new Vector3(0.09, -0.2, -0.24), kick: [0.16, 0.07] },
+  us: { muzzle: new Vector3(0, 0.089, -0.712), palm: new Vector3(0, 0.046, -0.355), well: new Vector3(0, -0.08, -0.16), view: new Vector3(0.09, -0.245, -0.33), kick: [0.035, 0.022] },
+  ru: { muzzle: new Vector3(0, 0.035, -0.612), palm: new Vector3(0, 0.022, -0.319), well: new Vector3(0, -0.11, -0.22), view: new Vector3(0.09, -0.2, -0.29), kick: [0.06, 0.035] },
+  sniper: { muzzle: new Vector3(0, 0.07, -0.858), palm: new Vector3(0, 0.008, -0.3), well: new Vector3(0, -0.005, -0.18), view: new Vector3(0.09, -0.2, -0.24), kick: [0.16, 0.07] },
+  'ru-bullpup': { muzzle: new Vector3(0, 0.083, -0.336), palm: new Vector3(0, 0.02, -0.173), well: new Vector3(0, -0.09, 0.12), view: new Vector3(0.09, -0.25, -0.38), kick: [0.045, 0.026] },
+  'at-bullpup': { muzzle: new Vector3(0, 0.085, -0.423), palm: new Vector3(0, -0.02, -0.235), well: new Vector3(0, -0.06, 0.1), view: new Vector3(0.14, -0.235, -0.44), kick: [0.035, 0.022] },
+  'ru-sniper': { muzzle: new Vector3(0, 0.055, -1.01), palm: new Vector3(0, 0.003, -0.37), well: new Vector3(0, -0.005, -0.14), view: new Vector3(0.09, -0.19, -0.27), kick: [0.17, 0.07] },
+  'uk-sniper': { muzzle: new Vector3(0, 0.058, -0.915), palm: new Vector3(0, 0.005, -0.317), well: new Vector3(0, -0.02, -0.15), view: new Vector3(0.09, -0.235, -0.31), kick: [0.2, 0.085] },
 }
 /** Order of the shapes of the hands in the models. */
-const SHAPES = ['hand', 'smoke', 'flash', 'us', 'ru', 'sniper'] as const
+const SHAPES = ['hand', 'smoke', 'flash', 'us', 'ru', 'sniper', 'ru-bullpup', 'at-bullpup', 'ru-sniper', 'uk-sniper'] as const
 
 /** What differs between the character models. */
 interface Build {
@@ -91,8 +95,13 @@ const BUILDS: Record<Look, Build> = {
   police: { scale: 1.8 / 0.896, turn: 0, ankle: 0.136 },
   'nl-police': { scale: 1.8 / 0.897, turn: Math.PI, ankle: 0.123 },
   'za-police': { scale: 1.8 / 0.897, turn: Math.PI, ankle: 0.123 },
+  'jp-police': { scale: 1.8 / 0.898, turn: Math.PI, ankle: 0.123 },
+  'jo-police': { scale: 1.8 / 0.897, turn: Math.PI, ankle: 0.123 },
   rioter: { scale: 1.8 / 0.888, turn: Math.PI, ankle: 0.124 },
   'rioter-2': { scale: 1.8 / 0.894, turn: Math.PI, ankle: 0.124 },
+  'rioter-3': { scale: 1.8 / 0.895, turn: Math.PI, ankle: 0.123 },
+  'rioter-4': { scale: 1.8 / 0.892, turn: Math.PI, ankle: 0.124 },
+  'rioter-5': { scale: 1.8 / 0.895, turn: Math.PI, ankle: 0.123 },
 }
 
 // Gun hand relative to the eye in first person, so hands and pistol stay in view.
@@ -302,7 +311,8 @@ export class CharacterRig {
 
   /** Where empty cartridges leave the gun, and which way. */
   ejection() {
-    const [at, to] = [0, 1].map((x) => this.gun.localToWorld(new Vector3(0.02 + x, 0.07 + 0.7 * x, this.held === 'pistol' ? -0.04 : -0.1)))
+    const behind = HANDLING[this.held].well.z // of the grip, in the two bullpups
+    const [at, to] = [0, 1].map((x) => this.gun.localToWorld(new Vector3(0.02 + x, 0.07 + 0.7 * x, this.held === 'pistol' ? -0.04 : Math.max(-0.1, behind))))
     return { at, way: to.sub(at).normalize() }
   }
 
@@ -354,15 +364,15 @@ export class CharacterRig {
       .multiply(rest.setPosition(0, 0, 0))
   }
 
-  /** Sets the hand's direction and lets the forearm take half of the twist, as a real one does. */
+  /** Sets the hand's direction. The skin of the forearm takes the twist bit by bit from the elbow to the wrist, as a real one does. */
   private turnHand(side: 'Left' | 'Right', quat: Quaternion) {
     const hand = this.bone(`${side}Hand`)
     setWorldQuaternion(hand, quat)
     const { y, w } = hand.quaternion
     const twist = new Quaternion(0, y, 0, w).normalize()
-    this.bone(`${side}ForeArm`).quaternion.multiply(new Quaternion().slerp(twist, 0.5))
+    this.bone(`${side}ForeArmHalf`).quaternion.identity().slerp(twist, 0.5)
+    this.bone(`${side}ForeArmFull`).quaternion.copy(twist)
     this.bone(`${side}ForeArm`).updateMatrixWorld(true)
-    setWorldQuaternion(hand, quat)
   }
 
   /** Turns the armature-relative spine value back into a local rotation and spreads the aim pitch over the spine. */
@@ -429,7 +439,7 @@ export class CharacterRig {
   /** `cycle` is how many seconds the next shot takes. */
   shoot(cycle: number) {
     this.recoil = 1
-    if (this.held === 'sniper') this.boltLeft = this.boltTime = cycle
+    if (BOLT[this.held]) this.boltLeft = this.boltTime = cycle
   }
 
   get jumping() {
@@ -668,15 +678,16 @@ export class CharacterRig {
     if (carried) (own ?? this.box).position.copy(this.gun.worldToLocal(pos.sub(toHand))).sub(own ? wellAt : new Vector3())
     else own?.position.set(0, 0, 0)
     if (own) own.visible = carried || t < 0.3 || t > 0.6
-    if (this.held === 'sniper') this.cycleBolt()
+    const bolt = BOLT[this.held]
+    if (bolt) this.cycleBolt(bolt)
   }
 
   /** The right hand opens and shuts the bolt, while the left one holds the rifle. */
-  private cycleBolt() {
-    const bolt = this.guns.sniper.getObjectByName('bolt')!
+  private cycleBolt({ at, handle }: Bolt) {
+    const bolt = this.guns[this.held].getObjectByName('bolt')!
     const p = this.boltLeft > 0 ? 1 - this.boltLeft / this.boltTime : 1
     bolt.rotation.z = BOLT_TURN * (smoothstep(p, CYCLE.grab, CYCLE.open) - smoothstep(p, CYCLE.shut, CYCLE.close))
-    bolt.position.copy(BOLT.at)
+    bolt.position.copy(at)
     bolt.position.z += BOLT_WAY * (smoothstep(p, CYCLE.open, CYCLE.back) - smoothstep(p, CYCLE.back, CYCLE.shut))
     if (p === 1) return
     const hand = this.bone('RightHand')
@@ -685,7 +696,7 @@ export class CharacterRig {
     const turn = hand.getWorldQuaternion(new Quaternion())
     this.gun.updateMatrixWorld(true)
     // The knob lies in the bent fingers, a hand's length in front of the wrist.
-    const knob = bolt.localToWorld(BOLT.handle.clone())
+    const knob = bolt.localToWorld(handle.clone())
     const to = this.gun.localToWorld(this.gun.worldToLocal(knob).add(new Vector3(0.035, -0.02, 0.1)))
     const there = smoothstep(p, 0, CYCLE.grab) - smoothstep(p, CYCLE.close, 1)
     reach(this.bone('RightArm'), this.bone('RightForeArm'), hand, from.lerp(to, there), new Vector3(0, -0.05, 0))

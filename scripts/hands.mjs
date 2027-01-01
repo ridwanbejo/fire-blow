@@ -81,8 +81,36 @@ const GRIP = {
   },
   /** The left hand under the barrel. */
   RifleLeft: { ...closing(), 'thumb-metacarpal': [[0, 0, -45], [0, 0, -45]] },
+  /** The guard of this rifle goes all around the fingers, so they must start bent to get behind it. */
+  Guarded: {
+    ...closing(),
+    'thumb-metacarpal': [[13, 18, 61], [13, 18, 61]],
+    ...Object.fromEntries(['index', 'middle', 'ring', 'pinky'].flatMap((finger, i) => [
+      [`${finger}-finger-phalanx-proximal`, [[[25, 35, 40, 40][i], [4, 2, 0, -4][i]], [80, [4, 2, 0, -4][i]]]],
+      [`${finger}-finger-phalanx-intermediate`, [[[40, 65, 65, 65][i]], [100]]],
+      [`${finger}-finger-phalanx-distal`, [[15], [60]]],
+    ])),
+  },
+  /** The left hand around an upright front grip. */
+  Vertical: { ...closing(), 'thumb-metacarpal': [[13, -18, -61], [13, -18, -61]] },
   /** The right hand again, around a grenade. */
   Grenade: { 'thumb-metacarpal': [[0, 18, 61], [0, 18, 61]], ...closing() },
+}
+
+/** How the base of each thumb bends, turns and tilts on the guns (src/grip.ts has the rest of the fit). */
+const THUMBS = {
+  us: { Left: [2, 4, -45] },
+  ru: { Left: [4, 2, -45] },
+  sniper: { Left: [4, -2, -45] },
+  'at-bullpup': { Right: [10, 33, 76], Left: [18, -20, -59] },
+  'ru-bullpup': { Right: [17, 20, 57], Left: [1, -9, -47] },
+  'ru-sniper': { Right: [10, -2, 11], Left: [1, 5, -37] },
+  'uk-sniper': { Right: [4, 27, 62], Left: [-1, -9, -40] },
+}
+const SHAPE = { Left: { 'at-bullpup': 'Vertical' }, Right: { sniper: 'SniperRight', 'ru-sniper': 'SniperRight', 'at-bullpup': 'Guarded', 'uk-sniper': 'Guarded' } }
+const gripOf = (kind, side) => {
+  const thumb = THUMBS[kind][side]
+  return { ...GRIP[SHAPE[side][kind] ?? `Rifle${side}`], ...(thumb && { 'thumb-metacarpal': [thumb, thumb] }) }
 }
 
 /** Solid things in gun space; `depth` tells how deep a point is inside one of them (negative outside). */
@@ -132,7 +160,7 @@ export async function gripWeapon(io, pistol, grenades, rifles) {
     const other = new Solids()
     addWeapon(other, rifle, (p) => p)
     hands.others[kind] = {}
-    for (const side of ['Right', 'Left']) hands.others[kind][side] = await grippingHand(io, kind, side, other, kind === 'sniper' && side === 'Right' ? GRIP.SniperRight : GRIP[`Rifle${side}`])
+    for (const side of ['Right', 'Left']) hands.others[kind][side] = await grippingHand(io, kind, side, other, gripOf(kind, side))
   }
   return hands
 }
@@ -375,4 +403,45 @@ export async function replaceHands(doc, hands, { scale, turn, cut, shaded }) {
     }
     prim.addTarget(target)
   })
+}
+
+/**
+ * Gives each forearm two more bones, which the game turns by half of the twist of the hand and by all of it.
+ * The skin follows them bit by bit from the elbow to the wrist, so that it does not wring at one place.
+ */
+export function twistArms(doc) {
+  const skin = doc.getRoot().listSkins()[0]
+  const prim = doc.getRoot().listMeshes()[0].listPrimitives()[0]
+  const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((name) => prim.getAttribute(name))
+  const bind = skin.getInverseBindMatrices()
+  const matrices = skin.listJoints().map((_, i) => bind.getElement(i, []))
+  const origin = (bone) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(matrices[bone]).invert())
+  for (const side of ['Left', 'Right']) {
+    const names = skin.listJoints().map((j) => j.getName().replace(':', ''))
+    const [arm, hand] = ['ForeArm', 'Hand'].map((part) => names.indexOf(`mixamorig${side}${part}`))
+    const [elbow, way] = [origin(arm), origin(hand).sub(origin(arm))]
+    const twisters = ['Half', 'Full'].map((part) => {
+      const joint = doc.createNode(`mixamorig:${side}ForeArm${part}`)
+      skin.listJoints()[arm].addChild(joint)
+      skin.addJoint(joint)
+      return matrices.push(matrices[arm]) - 1
+    })
+    for (let i = 0; i < position.getCount(); i++) {
+      const bones = new Map()
+      joints.getElement(i, []).forEach((j, k) => bones.set(j, (bones.get(j) ?? 0) + weights.getElement(i, [])[k]))
+      const weight = bones.get(arm)
+      if (!weight) continue
+      const along = new THREE.Vector3().fromArray(position.getElement(i, [])).sub(elbow).dot(way) / way.lengthSq()
+      const twist = 2 * THREE.MathUtils.clamp((along - 0.1) / 0.8, 0, 1)
+      bones.set(arm, weight * Math.max(0, 1 - twist))
+      bones.set(twisters[0], weight * (1 - Math.abs(1 - twist)))
+      bones.set(twisters[1], weight * Math.max(0, twist - 1))
+      const most = [...bones].sort((a, b) => b[1] - a[1]).slice(0, 4)
+      while (most.length < 4) most.push([0, 0])
+      const total = most.reduce((sum, [, w]) => sum + w, 0)
+      joints.setElement(i, most.map(([j]) => j))
+      weights.setElement(i, most.map(([, w]) => w / total))
+    }
+  }
+  bind.setArray(new Float32Array(matrices.flat()))
 }

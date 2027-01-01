@@ -60,7 +60,7 @@ test('takes the rifle for the middle distance, the sniper rifle for far away, an
   const arena = { nav, sees: () => true, sight: () => 9, ground: () => 0 } as unknown as Arena
   const play = (away: number, rounds: number, flashes: Vector3[] = []) => {
     let taken = 'pistol'
-    const me = fighter(0, 0, 0, { guns: ['pistol', 'ru', 'sniper'], loaded: { pistol: 17, us: 0, ru: rounds, sniper: rounds }, reserves: { pistol: 34, rifle: 0, sniper: 0 }, equip: (gun) => !!(taken = gun) })
+    const me = fighter(0, 0, 0, { guns: ['pistol', 'ru', 'sniper'], loaded: { ...fighter(0, 0, 0).loaded, pistol: 17, ru: rounds, sniper: rounds }, reserves: { pistol: 34, rifle: 0, sniper: 0 }, equip: (gun) => !!(taken = gun) })
     const bot = new Bot(me, { ...SKILLS.expert, evasive: 1 })
     for (let i = 0; i < 9; i++) bot.update(0.1, { arena, fighters: [me, fighter(1, 0, away)], finds: [], flashes, grenades: [], shoot: () => {} })
     return { taken, aim: new Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)) }

@@ -1,6 +1,6 @@
 # Fire Blow
 
-- **New game**: police (three characters) or enemy (two), $500/$1000/$2000 to start with, 2/5/10/15 minutes, deathmatch, ranking or capture flag, solo or team, easy to expert,
+- **New game**: police or enemy (five characters each), $500/$1000/$2000 to start with, 2/5/10/15 minutes, deathmatch, ranking or capture flag, solo or team, easy to expert,
   up to 12 opponents,
   on one of the maps in `src/maps.ts`.
 - **Training ground**: a plain 25 m x 25 m map with one rioter, no timer and unlimited ammo.
@@ -18,8 +18,8 @@ Open the address it prints. Esc pauses and frees the mouse.
 | Space | jump (separate clips for standing and moving) |
 | Mouse / trackpad | aim |
 | Left click | shoot; hold for full auto |
-| Right click | scope of the sniper rifle: about 5 times closer, 13 times, off. It never shoots |
-| 1 2 3 4 | pistol, US rifle, RU rifle, sniper rifle |
+| Right click | zoom, one step per click, then off (`zoom` in `src/weapons.ts`). It never shoots |
+| 1 to 8 | the guns, in the order of the table below |
 | B | burst or full auto / single shots |
 | R | reload |
 | G | hand grenade: hold to get it ready, let go to throw |
@@ -27,7 +27,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 | F | flash grenade: hold to get it ready, let go to throw |
 | Q | use the medical kit |
 | E | pick up ammo or a gun |
-| H | open or close the shop; while it is open 1 to 9 and 0 buy what the pictures show |
+| H | open or close the shop; while it is open 1 to 9, 0, - = [ and ] buy what the pictures show |
 | Tab | show or hide the ranking |
 | Mouse wheel | scroll the event log |
 | V | camera: third person / first person |
@@ -41,7 +41,11 @@ Open the address it prints. Esc pauses and frees the mouse.
   | 9mm Pistol | | 75 | 25 | 10 | 17 | single |
   | US-556A2 (5.56 mm) | 1500 | 40 | 40 | 15 | 30 | 3-round burst, single; 800 a minute |
   | Type-47 (7.62 mm) | 1700 | 50 | 50 | 20 | 30 | full auto, single; 600 a minute |
-  | Scout .308 (sniper rifle) | 3000 | 100 | 100 | 85 | 5 | bolt action, 1.1 s |
+  | Scout .308 (sniper rifle) | 3000 | 100 | 100 | 85 | 5 | bolt action, 1.1 s; zooms in two steps |
+  | Vektor-91 (5.56 mm) | 2000 | 22 | 22 | 22 | 30 | full auto, single; 700 a minute; one zoom step |
+  | Alpen-556 (5.56 mm) | 2200 | 25 | 25 | 25 | 30 | full auto, single; 715 a minute; one zoom step |
+  | Volga-30 (sniper rifle) | 2500 | 100 | 50 | 30 | 5 | bolt action, 1.3 s; one zoom step |
+  | Tundra-SR (sniper rifle) | 4000 | 100 | 100 | 80 | 5 | bolt action, 1.4 s; zooms in three steps |
 
 - One can carry one of each. Whoever is killed drops all but the pistol, with the ammo for them. Up to 16 guns lie around; the oldest goes first.
 - Shots kick the aim up and to the side, and it swings back (`kick`). Empty cartridges and the sparks of a flash grenade are bodies in Rapier (`src/debris.ts`).
@@ -54,7 +58,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 - In the ranking, Scores counts how many others a fighter killed, Headshots every shot that
   hit a living opponent's head, and Kills how often that fighter was killed.
 - A headshot earns 200 USD and a kill 400 USD, so a deadly headshot 600 USD.
-- The shop sells the guns, 34 rounds for the pistol (100 USD), 60 for both rifles (300 USD), 10 for sniper rifles (400 USD), hand and smoke grenades (250 USD), flash grenades (300 USD) and medical kits (1000 USD) (`AMMO`, `GRENADES`, `MEDKIT` in `src/weapons.ts`). The USD column shows the money left.
+- The shop sells the guns, 34 rounds for the pistol (100 USD), 60 for rifles (300 USD), 10 for sniper rifles (400 USD), hand and smoke grenades (250 USD), flash grenades (300 USD) and medical kits (1000 USD) (`AMMO`, `GRENADES`, `MEDKIT` in `src/weapons.ts`). The USD column shows the money left.
 - Its pictures are in `public/shop`, rendered from the game's own models. Only the medical kit has no model in the game.
 - A medical kit gives back 50 health, up to 100, as soon as Q is pressed. One can carry one, buy another after using it, and keeps it when killed.
   Computer players with 50 health or less buy and use one while no enemy is in sight (`MEDKIT`).
@@ -129,11 +133,11 @@ if you replace those files, update the times in `src/audio.ts`. `water-step.mp3`
 which the game does not load itself.
 
 `npm run assets -- /path/to/Released` rebuilds `public/models` and `public/maps` from the original files, which it only reads.
-It needs the rigged and repainted `police-animated.glb`, `rioter-animated.glb`, `nl-police-animated.glb`, `za-police-animated.glb` and `rioter-2-animated.glb` in `characters/painted`,
+It needs the ten rigged and repainted characters (`police-animated.glb`, `rioter-animated.glb` and `<name>-animated.glb` for each name in `RIGGED`) in `characters/painted`,
 and the map files in `maps`.
-Those five are not in `Released`: their faces and clothes were painted from the reference pictures onto the models there, which stay as they are.
-It also replaces the hands of all characters, whose fingers cannot move, with hands that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and the bolt. `scripts/hands.mjs` checks the hands against the
-shape of the weapon and stops if a finger goes more than 3 mm into it; `src/grip.ts` sets where the hands go.
+Those ten are not in `Released`: their faces and clothes were painted from the reference pictures onto the models there, which stay as they are.
+It also replaces the hands of all characters, whose fingers cannot move, with hands that grip the pistol, and each rifle and grenade as another shape. `scripts/grenade.mjs` repaints the grenades; the can of the smoke grenade gets a new side because its text was pressed in. `scripts/guns.mjs` paints the rifles by position, which also takes away all markings, and cuts out magazines and bolts. `scripts/hands.mjs` checks the hands against the
+shape of the weapon and stops if a finger goes more than 3 mm into it; `src/grip.ts` sets where the hands go. Two extra bones per forearm (`twistArms`) spread the turn of the hand from wrist to elbow.
 `scripts/desert.mjs` gives the desert maps their depth: uneven plaster, stains, window frames and shutters, roof beams, bare bricks,
 relief from the pictures, and shade in the corners. `scripts/tank.mjs` builds the water tanks. Trucks are left out of the maps until there is a proper car model. It also moves each staircase so that its platform does not hang over the steps.
 

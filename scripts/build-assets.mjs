@@ -16,7 +16,7 @@ import { MAPS } from '../src/maps.ts'
 import { detailDesert } from './desert.mjs'
 import { paintFlash, paintGrenade, paintSmoke } from './grenade.mjs'
 import { paintGun } from './guns.mjs'
-import { gripWeapon, replaceHands } from './hands.mjs'
+import { gripWeapon, replaceHands, twistArms } from './hands.mjs'
 
 globalThis.window = globalThis // FBXLoader expects a browser global
 const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js')
@@ -206,6 +206,8 @@ function addLowDetail(doc) {
   const high = node.getMesh().setName('high')
   const low = doc.createMesh('low')
   const prim = high.listPrimitives()[0].clone()
+  // A clone shares the hand shapes, and simplifying would then cut those of the full body as well.
+  for (const target of prim.listTargets()) prim.removeTarget(target).addTarget(target.clone())
   low.addPrimitive(simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.12, error: 0.02 }))
   node.setName('high')
   node.getParentNode().addChild(doc.createNode('low').setMesh(low).setSkin(node.getSkin()))
@@ -226,9 +228,17 @@ for (const [kind, paint] of Object.entries({ hand: paintGrenade, smoke: paintSmo
 }
 
 const rifles = {}
-for (const [kind, name] of Object.entries({ us: '556-us-rifle', ru: '762-ru-rifle', sniper: '338-at-sniper-rifle' })) {
+for (const [kind, name] of Object.entries({
+  us: '556-us-rifle',
+  ru: '762-ru-rifle',
+  sniper: '338-at-sniper-rifle',
+  'ru-bullpup': '762-ru-bullpup',
+  'at-bullpup': '556-at-bullpup',
+  'ru-sniper': '762-ru-sniper-rifle',
+  'uk-sniper': '338-uk-sniper-rifle',
+})) {
   const gun = (rifles[kind] = await io.read(join(src, `items/weapons/${name}.glb`)))
-  await gun.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.05, error: 0.001 }))
+  await gun.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: kind === 'ru-sniper' ? 0.12 : 0.05, error: 0.001 }))
   await paintGun(gun, kind)
   await gun.transform(prune())
   await io.write(join(out, `${kind}-rifle.glb`), gun)
@@ -246,6 +256,7 @@ for (const name of CLIPS) retarget(police, rest, name)
 for (const m of police.getRoot().listMaterials()) m.setAlphaMode('OPAQUE').setMetallicFactor(0).setRoughnessFactor(0.85)
 await cleanArmNormals(police)
 await replaceHands(police, hands, { scale: 1.8 / 0.896, turn: 0, cut: { Left: 0.03, Right: 0.01 } })
+twistArms(police)
 await shrink(police, 0.12, PAINTED)
 addLowDetail(police)
 await io.write(join(out, 'police.glb'), police)
@@ -255,12 +266,18 @@ const RIGGED = {
   rioter: { height: 0.888, cut: 0.018 },
   'nl-police': { height: 0.897, cut: 0.018 },
   'za-police': { height: 0.897, cut: 0.018 },
+  'jp-police': { height: 0.898, cut: 0.018 },
+  'jo-police': { height: 0.897, cut: 0.018 },
   'rioter-2': { height: 0.894, cut: 0.022, shaded: true },
+  'rioter-3': { height: 0.895, cut: 0.018 },
+  'rioter-4': { height: 0.892, cut: 0.018 },
+  'rioter-5': { height: 0.895, cut: 0.018 },
 }
 for (const [name, { height, cut, shaded }] of Object.entries(RIGGED)) {
   const character = await io.read(join(src, `characters/painted/${name}-animated.glb`))
   for (const a of character.getRoot().listAnimations()) if (!CLIPS.includes(a.getName())) drop(a)
   await replaceHands(character, hands, { scale: 1.8 / height, turn: Math.PI, cut: { Left: cut, Right: cut }, shaded })
+  twistArms(character)
   await shrink(character, 0.09, PAINTED)
   addLowDetail(character)
   await io.write(join(out, `${name}.glb`), character)

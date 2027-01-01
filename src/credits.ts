@@ -35,12 +35,13 @@ export const CREDITS: Record<string, Credit[]> = {
   // Only what the files themselves say. Sound credits are the names in the original file names.
   Assets: [
     { name: 'Slamet', role: '3D model, exported from ComfyUI, repainted from a reference picture' },
-    { name: 'Jeroen, Lethabo', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
-    { name: 'Hoodie Guy, Clown Man', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
+    { name: 'Jeroen, Lethabo, Takeshi, Khaled', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
+    { name: 'Hoodie Guy, Clown Man, Black Mask, Beanie Guy, Black Hat', role: '3D models, exported from ComfyUI, repainted from reference pictures' },
     // The licence asks for the title of the photo, so the real name of the pistol stays here.
     { name: '9mm Pistol', role: '3D model, exported from ComfyUI, after the photo "Glock 17" by Askild Antonsen (background removed, turned into 3D)', license: 'CC BY 2.0', url: 'https://commons.wikimedia.org/wiki/File:Glock_17_(6825676904)_%D0%B1%D0%B5%D0%B7_%D1%84%D0%BE%D0%BD%D0%B0.jpg' },
     { name: 'Smoke grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
     { name: 'Flash grenade, US-556A2, Type-47, Scout .308', role: '3D models, exported from ComfyUI, after photos on Wikipedia (repainted, markings removed)' },
+    { name: 'Vektor-91, Alpen-556, Volga-30, Tundra-SR', role: '3D models, exported from ComfyUI (repainted, markings removed)' },
     { name: 'Hand grenade', role: '3D model, exported from ComfyUI, after a photo on Wikipedia (repainted, markings removed)' },
     { name: 'Hands', role: 'generic hands of @webxr-input-profiles/assets, by Amazon', license: 'MIT', url: 'https://github.com/immersive-web/webxr-input-profiles' },
     { name: 'tg_garden1, tg_garden2, tg_garden3', role: 'maps' },

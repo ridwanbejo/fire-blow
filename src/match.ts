@@ -3,9 +3,20 @@ import { type Flag, holdsAll } from './flags.ts'
 export type Character = 'police' | 'rioter'
 
 /** The characters of each side, named as their models. */
-export const LOOKS = { police: ['police', 'nl-police', 'za-police'], rioter: ['rioter', 'rioter-2'] } as const
+export const LOOKS = { police: ['police', 'nl-police', 'za-police', 'jp-police', 'jo-police'], rioter: ['rioter', 'rioter-2', 'rioter-3', 'rioter-4', 'rioter-5'] } as const
 export type Look = (typeof LOOKS)[Character][number]
-export const NAMES: Record<Look, string> = { police: 'Slamet', 'nl-police': 'Jeroen', 'za-police': 'Lethabo', rioter: 'Hoodie Guy', 'rioter-2': 'Clown Man' }
+export const NAMES: Record<Look, string> = {
+  police: 'Slamet',
+  'nl-police': 'Jeroen',
+  'za-police': 'Lethabo',
+  'jp-police': 'Takeshi',
+  'jo-police': 'Khaled',
+  rioter: 'Hoodie Guy',
+  'rioter-2': 'Clown Man',
+  'rioter-3': 'Black Mask',
+  'rioter-4': 'Beanie Guy',
+  'rioter-5': 'Black Hat',
+}
 
 /** How well the computer plays. Damage is the same at every level. */
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
