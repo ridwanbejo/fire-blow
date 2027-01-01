@@ -45,7 +45,7 @@ export class Minimap {
     this.walls = outline(map)
   }
 
-  draw(canvas: HTMLCanvasElement, centre: Fighter, fighters: Fighter[], loose: Loose[], flags: Flag[], teams: Character[]) {
+  draw(canvas: HTMLCanvasElement, centre: Fighter, fighters: Fighter[], loose: Loose[], finds: { at: Spot; gun?: unknown; color: string }[], flags: Flag[], teams: Character[]) {
     const ctx = canvas.getContext('2d')!
     const half = canvas.width / 2
     const radius = half - 12
@@ -90,6 +90,20 @@ export class Minimap {
       const away = Math.min(Math.hypot(x, z), RANGE) * scale
       return [Math.cos(angle) * away, Math.sin(angle) * away]
     }
+    for (const { at, gun, color } of finds) {
+      if (Math.hypot(at.x - centre.position.x, at.z - centre.position.z) > RANGE) continue
+      const [x, y] = place(at)
+      ctx.fillStyle = color
+      if (gun) {
+        ctx.fillRect(x - 13, y - 4, 26, 4) // barrel and stock
+        ctx.fillRect(x - 13, y - 4, 7, 9)
+        ctx.fillRect(x - 1, y, 5, 8) // magazine
+      } else {
+        ctx.fillRect(x - 8, y - 7, 16, 4) // lid
+        ctx.fillRect(x - 7, y - 1, 14, 8)
+      }
+    }
+
     ctx.font = '800 24px "Barlow Condensed", sans-serif'
     ctx.textAlign = 'center'
     for (const { letter, at, owner } of [...flags].sort((a, b) => centre.position.distanceToSquared({ ...b.at, y: 0 }) - centre.position.distanceToSquared({ ...a.at, y: 0 }))) {

@@ -11,11 +11,11 @@ import { AMMO, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, MEDKIT } from './wea
 const CONTROLS = [
   ['W A S D', 'move'],
   ['Shift', 'walk (hold)'],
-  ['Control', 'crouch (hold)'],
+  ['Control or C', 'crouch (hold)'],
   ['Space', 'jump'],
   ['Mouse / trackpad', 'aim'],
   ['Left click', 'shoot (hold for full auto)'],
-  ['Right click', 'scope of the sniper rifle'],
+  ['Right click', 'scope of the sniper rifle: near, far, off'],
   ['1 2 3 4', 'pistol, US rifle, RU rifle, sniper rifle'],
   ['B', 'burst or full auto / single shots'],
   ['R', 'reload'],

@@ -21,7 +21,8 @@ import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind,
 
 export const MODELS = ['9mm-pistol', 'us-rifle', 'ru-rifle', 'sniper-rifle', 'hand-grenade', 'smoke-grenade', 'flash-grenade'].map((name) => `/models/${name}.glb`)
 const VIEW = 60 // degrees
-const SCOPE = 9 // degrees seen through the scope, about seven times closer
+const SCOPE = [VIEW, 14, 5] // degrees seen without the scope and at its two steps, about 5 and 13 times closer
+const SIGN_RANGE = 15 // metres from which the name of a thing on the ground can be read
 const ELBOW_ROOM = 0.6 // closest two characters can get
 const SENSITIVITY = 0.0022
 const HEARD = 25 // metres from which the steps of others can be heard
@@ -34,7 +35,7 @@ const LOG_LINES = 200 // the event log forgets older ones
 const ARM_LENGTH = 1.8 // how close one must be to pick something up
 const UP = new Vector3(0, 1, 0)
 const SUN = new Vector3(6, 12, 5).multiplyScalar(2)
-const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
+const GAME_KEYS = new Set(['Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyV', 'KeyE', 'KeyH', 'KeyG', 'KeyT', 'KeyF', 'KeyB', 'KeyQ', 'KeyC', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'])
 
 const THROWS: Record<string, GrenadeKind> = { KeyG: 'hand', KeyT: 'smoke', KeyF: 'flash' }
 /** The shop, in the order of its number keys, 0 last. */
@@ -130,7 +131,7 @@ class Marks {
 }
 
 /** Small spaced capitals on a thin line, after the item names in Syphon Filter. */
-function sign(text: string, color = '#a6ff8f') {
+function sign(text: string, color: string) {
   const sign = picture(512, 256, () => {})
   const canvas = sign.image as HTMLCanvasElement
   const draw = () => {
@@ -160,24 +161,23 @@ export interface Find {
   gun?: Dropped
 }
 
-/** All that can be picked up, with markers that show through walls. */
+/** All that can be picked up, with names that show through walls. */
 class Finds {
   readonly group = new Group()
-  readonly list: (Find & { shown: Group; body?: ReturnType<Arena['toss']>; age: number })[] = []
+  readonly list: (Find & { color: string; shown: Group; body?: ReturnType<Arena['toss']>; age: number })[] = []
   private boxes = Object.fromEntries(Object.keys(AMMO).map((kind) => [kind, ammoBox(kind as AmmoKind)])) as Record<AmmoKind, Group>
   private signs = new Map<string, SpriteMaterial>()
 
-  private show(find: Find, thing: Object3D, text: string, color?: string): (typeof this.list)[number] {
+  private show(find: Find, thing: Object3D, text: string, color = '#ece5d8'): (typeof this.list)[number] {
     if (!this.signs.has(text)) this.signs.set(text, sign(text, color))
     const marker = new Sprite(this.signs.get(text))
     marker.position.y = find.gun ? 0.2 : 0.55
     marker.center.set(0.5, 0) // stands on it
-    marker.scale.set(0.11, 0.055, 1)
     marker.renderOrder = 10
     const shown = new Group().add(thing, marker)
     shown.position.copy(find.at)
     this.group.add(shown)
-    const entry = { ...find, shown, age: 0 }
+    const entry = { ...find, color, shown, age: 0 }
     this.list.push(entry)
     return entry
   }
@@ -194,6 +194,16 @@ class Finds {
     const entry = this.show({ at: new Vector3().copy(body.translation() as Vector3), gun }, thing, GUNS[gun.kind].name.toUpperCase())
     entry.body = body
     return guns.length >= MAX_GUNS ? guns[0] : undefined
+  }
+
+  /** The names keep their size on the screen, also through the scope, and only show close by. */
+  label(camera: PerspectiveCamera) {
+    const size = 0.155 * Math.tan(MathUtils.degToRad(camera.fov / 2))
+    for (const { at, shown } of this.list) {
+      const marker = shown.children[1]
+      marker.visible = at.distanceTo(camera.position) < SIGN_RANGE
+      marker.scale.set(size, size / 2, 1)
+    }
   }
 
   /** Guns lie still after a while, and then cost nothing. */
@@ -302,7 +312,8 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       keys: new Set<string>(),
       firstPerson: false,
       trigger: false,
-      scoped: false,
+      /** The step of the scope, 0 without it. */
+      scoped: 0,
       breath: 0,
       /** The aim after shots: how far it is off, and how fast that changes, up and to the side. */
       kick: { up: 0, side: 0, upSpeed: 0, sideSpeed: 0 },
@@ -412,13 +423,13 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       const digit = e.code.startsWith('Digit') ? (Number(e.code.at(-1)) + 9) % 10 : -1
       if (digit >= 0 && (g.shop ? buy(g.you, GOODS[digit]) : g.you.equip(GUN_KINDS[digit]))) {
         sfx.magazineIn()
-        g.scoped = false
+        g.scoped = 0
         g.nextView = 0
       }
       if (g.you.life.dead || g.countdown > 0) return
       if (THROWS[e.code] && g.you.readyGrenade(THROWS[e.code])) {
         sfx.magazineOut() // the pin
-        g.scoped = false
+        g.scoped = 0
       }
       if (e.code === 'KeyR') g.you.reload()
       if (e.code === 'KeyQ' && g.you.useMedkit()) {
@@ -446,10 +457,9 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     }
     const press = (e: MouseEvent) => {
       if (!locked()) return
-      // macOS can report Ctrl+click as the right button; it is still a shot while crouching.
-      if (e.button === 0 || (e.button === 2 && e.ctrlKey && g.you.gun !== 'sniper')) g.trigger = true
+      if (e.button === 0) g.trigger = true
       else if (e.button === 2 && g.you.gun === 'sniper' && !g.you.rig.busy && !g.you.life.dead) {
-        g.scoped = !g.scoped
+        g.scoped = (g.scoped + 1) % SCOPE.length
         g.nextView = 0
       }
     }
@@ -701,12 +711,12 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     }
 
     const { dead } = you.life
-    if (dead || you.gun !== 'sniper' || you.rig.reloadLeft > 0) g.scoped = false
-    const firstPerson = (g.firstPerson || g.scoped) && !dead
+    if (dead || you.gun !== 'sniper' || you.rig.reloadLeft > 0) g.scoped = 0
+    const firstPerson = (g.firstPerson || g.scoped > 0) && !dead
     const held = (...codes: string[]) => codes.some((c) => g.keys.has(c))
     const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus))
     const walking = held('ShiftLeft', 'ShiftRight')
-    you.crouching = held('ControlLeft', 'ControlRight') && !you.rig.jumping
+    you.crouching = held('ControlLeft', 'ControlRight', 'KeyC') && !you.rig.jumping
     if (!dead) {
       const wish = new Vector3(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW'))
       wish.normalize().multiplyScalar((you.crouching ? CROUCH : walking ? WALK : RUN) * speedWith(you.weapon))
@@ -754,7 +764,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     you.rig.head.scale.setScalar(firstPerson ? 0.001 : 1)
     you.rig.root.visible = !g.scoped
     const lens = camera as PerspectiveCamera
-    lens.fov = g.scoped ? SCOPE : VIEW
+    lens.fov = SCOPE[g.scoped]
     lens.updateProjectionMatrix()
     const { aim } = you
     // Out for good: watch someone who is still in, a teammate if possible.
@@ -788,6 +798,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     explosions.update(dt)
     explosions.shake(camera)
     camera.updateMatrixWorld()
+    finds.label(lens)
     g.smoke.draw(camera, firstPerson ? 2 : 3.6)
     if (sun.current) {
       // The shadow only covers the surroundings, so it travels along.
@@ -850,7 +861,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         gun: you.gun,
         shots: you.weapon.modes[you.mode],
         room: { pistol: you.room('pistol'), rifle: you.room('rifle'), sniper: you.room('sniper') },
-        scoped: g.scoped,
+        scoped: g.scoped > 0,
         grenades: { ...you.grenades },
         medkits: you.medkits,
         standings: rank(g.fighters.map(copy), settings.match),
@@ -873,7 +884,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       glare.current.style.visibility = left > 0 ? 'visible' : 'hidden'
     }
 
-    if (minimap.current) overview.draw(minimap.current, centre, g.onMinimap, arena.loose, g.flags, g.teams)
+    if (minimap.current) overview.draw(minimap.current, centre, g.onMinimap, arena.loose, finds.list, g.flags, g.teams)
 
     if (hud.current) {
       const speed = you.velocity.length()

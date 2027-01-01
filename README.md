@@ -14,11 +14,11 @@ Open the address it prints. Esc pauses and frees the mouse.
 | --- | --- |
 | W A S D | move (3.2 m/s, the speed of the `pistol-run` clip) |
 | Shift (hold) | walk |
-| Control (hold) | crouch |
+| Control or C (hold) | crouch. With Control held some browsers on a Mac take a click for a right click, which does not shoot; C has no such trouble |
 | Space | jump (separate clips for standing and moving) |
 | Mouse / trackpad | aim |
 | Left click | shoot; hold for full auto |
-| Right click | scope of the sniper rifle, on or off |
+| Right click | scope of the sniper rifle: about 5 times closer, 13 times, off. It never shoots |
 | 1 2 3 4 | pistol, US rifle, RU rifle, sniper rifle |
 | B | burst or full auto / single shots |
 | R | reload |
