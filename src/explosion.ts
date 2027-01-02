@@ -238,7 +238,8 @@ export class Explosions {
     this.shaking = Math.max(this.shaking, clamp(0.6 - at.distanceTo(viewer) / SHAKE.reach, 0, 1))
   }
 
-  private shine(at: Vector3, color: string, bright: number) {
+  /** Light for half a second. */
+  shine(at: Vector3, color: string, bright: number) {
     this.light.position.copy(at)
     this.light.color.set(color)
     this.bright = bright

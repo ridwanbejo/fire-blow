@@ -15,13 +15,16 @@ import { type Dropped, Fighter } from './fighter.ts'
 import { type Flag, REACH, placeFlags, pull } from './flags.ts'
 import { CROUCH, RUN, WALK } from './locomotion.ts'
 import { Minimap } from './minimap.ts'
-import { type Character, type Entrant, type Settings, type Standing, decided, rank } from './match.ts'
+import { type Character, type Entrant, type Settings, type Standing, another, decided, rank } from './match.ts'
+import { leaves } from './pause.ts'
 import { type Cloud, Smoke } from './smoke.ts'
 import { Flagpoles, graffiti, picture } from './scenery.ts'
+import { Teleports } from './teleport.ts'
 import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, SMOKE, blastDamage, flashSeconds, lob, speedWith } from './weapons.ts'
 
 export const MODELS = ['9mm-pistol', 'hand-grenade', 'smoke-grenade', 'flash-grenade', ...GUN_KINDS.slice(1).map((kind) => `${kind}-rifle`)].map((name) => asset(`models/${name}.glb`))
 const VIEW = 60 // degrees
+const ARRIVING = { wide: 38, seconds: 0.7 } // how many degrees wider one sees on coming back, and for how long
 const SIGN_RANGE = 15 // metres from which the name of a thing on the ground can be read
 const ELBOW_ROOM = 0.6 // closest two characters can get
 const SENSITIVITY = 0.0022
@@ -81,6 +84,8 @@ export interface View {
   shop: boolean
   /** The shelf of `SHELVES` one looks at, before that all of them. */
   shelf?: number
+  /** Whose view one has while dead. */
+  watching?: Pick<Standing, 'name' | 'character'>
   /** The ranking table is open. */
   board: boolean
   /** An enemy in range is under the crosshair. */
@@ -344,6 +349,10 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       onMinimap: fighters,
       /** Seconds left of the slow motion that closes the match. */
       ending: ENDING,
+      /** Whose view the player has while dead. */
+      watched: undefined as Fighter | undefined,
+      /** Seconds left of the wide view on coming back. */
+      arriving: 0,
       shop: false,
       shelf: undefined as number | undefined,
       board: false,
@@ -361,6 +370,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
 
   const overview = useMemo(() => new Minimap(map), [map])
   const effects = useMemo(() => new Effects(), [])
+  const teleports = useMemo(() => new Teleports(), [])
   const marks = useMemo(() => new Marks(), [])
   const explosions = useMemo(() => new Explosions(), [])
   const finds = useMemo(() => new Finds(), [game])
@@ -424,6 +434,10 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       e.preventDefault() // Ctrl+S, Ctrl+D and friends while crouching
       g.keys.add(e.code)
       if (e.repeat) return
+      if (e.code === 'Space' && g.you.life.dead) {
+        g.watched = another(g.fighters, g.watched)
+        g.nextView = 0
+      }
       if (e.code === 'KeyV') g.firstPerson = !g.firstPerson
       if (e.code === 'KeyH' && !training) {
         g.shop = !g.shop
@@ -474,7 +488,8 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     }
     const press = (e: MouseEvent) => {
       if (!locked()) return
-      if (e.button === 0) g.trigger = true
+      if (leaves(e)) document.exitPointerLock()
+      else if (e.button === 0) g.trigger = true
       else if (e.button === 2 && g.you.weapon.zoom.length && !g.you.rig.busy && !g.you.life.dead) {
         g.scoped = (g.scoped + 1) % (g.you.weapon.zoom.length + 1)
         g.nextView = 0
@@ -713,6 +728,20 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       if (!fighter.returns(dt)) continue
       fighter.enter(arena.spawn(g.fighters.filter((f) => f.team !== fighter.team && f.health > 0).map((f) => f.position), 30, g.area(fighter)))
       say(named(fighter, ' ready to raid!'))
+      teleports.add(fighter.position, fighter.character)
+      if (fighter === you) g.arriving = ARRIVING.seconds
+      if (fighter === you || fighter.position.distanceTo(camera.position) < 25) explosions.shine(fighter.position.clone().setY(fighter.position.y + 1.2), fighter.character === 'police' ? '#6db4ff' : '#ff7a45', 60)
+    }
+
+    const { dead } = you.life
+    // Out for good, or whoever one watched is dead too: on to someone who is still in, a teammate if possible.
+    if (!dead) g.watched = undefined
+    else if (g.watched ? g.watched.life.dead : settings.match === 'deathmatch') g.watched = another(g.fighters.filter((f) => f.team === you.team)) ?? another(g.fighters)
+    const { watched } = g
+    if (dead || !you.weapon.zoom.length || you.rig.reloadLeft > 0) g.scoped = 0
+    for (const fighter of g.fighters) {
+      fighter.firstPerson = fighter === (watched ?? you) && !fighter.life.dead && (g.firstPerson || g.scoped > 0)
+      fighter.rig.head.scale.setScalar(fighter.firstPerson ? 0.001 : 1)
     }
 
     const world: World = { arena, fighters: g.fighters, finds: finds.list, grenades: g.grenades.filter(({ kind }) => kind === 'hand').map(({ at }) => at), flashes: g.grenades.filter(({ kind }) => kind === 'flash').map(({ at }) => at), shoot, flags: g.flags.length ? g.flags : undefined }
@@ -727,9 +756,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       if (!fighter.rig.busy) pickUp(fighter)
     }
 
-    const { dead } = you.life
-    if (dead || !you.weapon.zoom.length || you.rig.reloadLeft > 0) g.scoped = 0
-    const firstPerson = (g.firstPerson || g.scoped > 0) && !dead
+    const { firstPerson } = watched ?? you
     const held = (...codes: string[]) => codes.some((c) => g.keys.has(c))
     const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus))
     const walking = held('ShiftLeft', 'ShiftRight')
@@ -744,7 +771,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         if (event === 'boltOpen') eject(you)
       }
       you.move(dt, wish)
-      you.animate(dt, firstPerson)
+      you.animate(dt)
     }
 
     if (dt > 0) flyGrenades(dt)
@@ -778,15 +805,16 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       you.pitch = MathUtils.clamp(you.pitch + kick.upSpeed * dt, -1.1, 1.1)
       you.yaw += kick.sideSpeed * dt
     }
-    you.rig.head.scale.setScalar(firstPerson ? 0.001 : 1)
     you.rig.root.visible = !g.scoped
     const lens = camera as PerspectiveCamera
-    lens.fov = g.scoped ? you.weapon.zoom[g.scoped - 1] : VIEW
+    g.arriving = Math.max(0, g.arriving - dt)
+    lens.fov = g.scoped ? you.weapon.zoom[g.scoped - 1] : VIEW + ARRIVING.wide * (g.arriving / ARRIVING.seconds) ** 3
     lens.updateProjectionMatrix()
     const { aim } = you
-    // Out for good: watch someone who is still in, a teammate if possible.
-    const watched = dead && settings.match === 'deathmatch' ? (standing.find((f) => f.team === you.team) ?? standing[0]) : undefined
-    if (watched) {
+    if (watched && firstPerson) {
+      camera.position.copy(watched.rig.eye).addScaledVector(watched.aim, 0.02)
+      camera.lookAt(camera.position.clone().add(watched.aim))
+    } else if (watched) {
       const pivot = watched.position.clone().add(new Vector3(0, 1.7, 0))
       const back = new Vector3(0, 0.35, 1).applyAxisAngle(UP, watched.yaw).normalize()
       camera.position.copy(pivot).addScaledVector(back, Math.max(0.3, arena.sight(pivot, back, 3.5) - 0.2))
@@ -843,6 +871,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       flash.current.children[0].visible = g.flash > 0
     }
     effects.update(dt)
+    teleports.update(dt)
 
     if (!training) {
       g.nextDrop -= dt
@@ -887,6 +916,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         atFlag: atFlag && { letter: atFlag.letter, contested: around(atFlag).size > 1 },
         shop: g.shop,
         shelf: g.shelf,
+        watching: watched && { name: watched.name, character: watched.character },
         board: g.board,
         canPick: find && (find.gun ? GUNS[find.gun.kind].name : AMMO[find.ammo!].name.toLowerCase()),
         onTarget: !dead && best !== undefined && best.fighter.health > 0 && !arena.smoky(you.rig.eye, best.hit.point),
@@ -937,6 +967,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
         <primitive key={f.name} object={f.rig.root} />
       ))}
       <primitive object={effects.group} />
+      <primitive object={teleports.group} />
       <primitive object={marks.group} />
       <primitive object={finds.group} />
       <primitive object={debris.group} />

@@ -117,7 +117,7 @@ const SPRAY = { width: 6.4, height: 2.1 }
 /** A place for a graffiti: a flat piece of wall behind a team start, seen from the start. */
 function wallBehind(arena: Arena, start: Vector3) {
   const out = new Vector3(Math.sign(start.x), 0, 0)
-  const from = start.clone().setY(1.65)
+  const from = start.clone().setY(arena.ground(start) + 1.65)
   let best: { point: Vector3; normal: Vector3 } | undefined
   for (const aside of [0, 2, -2, 4, -4, 6, -6, 8, -8]) {
     const eye = from.clone().add(new Vector3(0, 0, aside))

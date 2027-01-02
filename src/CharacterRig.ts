@@ -418,6 +418,16 @@ export class CharacterRig {
     this.jolt.speed = 2 + damage / 12
   }
 
+  /** Gives the body other materials. */
+  paint(change: (material: MeshStandardMaterial) => MeshStandardMaterial) {
+    for (const mesh of this.meshes) mesh.material = change(mesh.material as MeshStandardMaterial)
+  }
+
+  /** With whatever is in the hands. */
+  showGun(shown: boolean) {
+    this.gun.visible = shown
+  }
+
   /** Switches between the full mesh and the coarse one for a distance. */
   showDetail(near: boolean) {
     for (const mesh of this.meshes) mesh.visible = mesh.name.startsWith('high') === near

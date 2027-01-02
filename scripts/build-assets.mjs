@@ -288,8 +288,8 @@ for (const [name, { height, sleeve, short, tone }] of Object.entries(RIGGED)) {
 }
 
 const WALKABLE = /^(ground|path|floor|stairs|roof|steppingstone)/
-const SOFT = /^(bush|deadbush|reeds|grass|laundry)/
-const KINDS = Object.entries({ ground: WALKABLE, soft: SOFT, water: /^water_pond/, ledge: /^parapet/, trim: /^trim/ })
+const SOFT = /^(soft|bush|deadbush|reeds|grass|laundry)/
+const KINDS = Object.entries({ ground: WALKABLE, soft: SOFT, deck: /^deck/, rail: /^railing/, net: /^netting/, glass: /^glass/, water: /^water_pond/, ledge: /^parapet/, trim: /^trim/ })
 // Light enough for a hand grenade to throw around. A second part of the same thing has the same name with _1 behind it.
 const LOOSE = /^((?:crate|drum|barrier|bench|generator)_\d+)/
 const maps = new URL('../public/maps/', import.meta.url).pathname
@@ -304,7 +304,7 @@ for (const name of MAPS) {
   const ground = map.getRoot().listMeshes().find((m) => m.getName() === 'ground_terrain')
   for (const prim of ground.listPrimitives()) {
     weldPrimitive(prim)
-    if (!name.startsWith('wz_desert')) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.1, error: 0.0003 })
+    if (name.startsWith('tg_')) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.1, error: 0.0003 })
   }
   if (name.startsWith('wz_desert')) await detailDesert(map)
   // One mesh per material draws far faster than hundreds of crates and drums. The game only needs to know

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { LOOKS, type Settings, type Standing, TRAINING, decided, money, rank, roster, winningTeam } from './match.ts'
+import { LOOKS, type Settings, type Standing, TRAINING, another, decided, money, rank, roster, winningTeam } from './match.ts'
 import { GUNS, speedWith } from './weapons.ts'
 
 const settings = (change: Partial<Settings>): Settings => ({ ...TRAINING, ...change })
@@ -54,4 +54,13 @@ test('heavier weapons slow the character down', () => {
   assert.equal(speedWith(GUNS.pistol), 1)
   assert.ok(speedWith({ ...GUNS.pistol, weight: 6 }) < speedWith({ ...GUNS.pistol, weight: 3.5 }))
   assert.equal(speedWith({ ...GUNS.pistol, weight: 50 }), 0.5)
+})
+
+test('the dead can watch anyone standing, and another one each time', () => {
+  const [you, a, b, c] = [fighter('You', 0, 0, 0, 1), fighter('a', 0, 50, 0, 0), fighter('b', 1, 100, 0, 0), fighter('c', 1, 0, 0, 1)]
+  const seen = new Set(Array.from({ length: 50 }, () => another([you, a, b, c])))
+  assert.deepEqual(seen, new Set([a, b]))
+  assert.equal(another([you, a, b, c], a), b)
+  assert.equal(another([you, b], b), b) // nobody else left
+  assert.equal(another([you, c]), undefined)
 })

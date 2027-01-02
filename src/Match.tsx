@@ -7,12 +7,13 @@ import { type Line, MapGame, SHELVES, TrainingGame, type View } from './Game.tsx
 import { holdsAll } from './flags.ts'
 import { type Character, type Settings, type Standing, money, rank, roster, winningTeam } from './match.ts'
 import { Choices } from './Menu.tsx'
+import { leaves } from './pause.ts'
 import { AMMO, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, MEDKIT } from './weapons.ts'
 
 const CONTROLS = [
   ['W A S D', 'move'],
   ['Shift', 'walk (hold)'],
-  ['Control or C', 'crouch (hold)'],
+  ['Control or C', 'crouch (hold); C to shoot crouched'],
   ['Space', 'jump'],
   ['Mouse / trackpad', 'aim'],
   ['Left click', 'shoot (hold for full auto)'],
@@ -29,6 +30,8 @@ const CONTROLS = [
   ['Tab', 'show / hide the ranking'],
   ['V', 'third person / first person'],
   ['Mouse wheel', 'scroll the event log'],
+  ['Space, when killed', "another player's view"],
+  ['Control + left click', 'pause, and back into the game'],
   ['Esc', 'pause'],
 ]
 
@@ -184,6 +187,17 @@ function Hurt({ health }: { health: number }) {
   return hits > 0 && <div key={hits} className="hurt" />
 }
 
+/** Light that clears away when the player comes back. */
+function Arrival({ health, side }: { health: number; side: Character }) {
+  const [dead, setDead] = useState(health === 0)
+  const [times, setTimes] = useState(0)
+  if (dead !== (health === 0)) {
+    setDead(!dead)
+    if (dead) setTimes(times + 1)
+  }
+  return times > 0 && <div key={times} className={`arrival ${side}`} />
+}
+
 /** One tile per flag in the colour of its team. It fills as the flag goes up. */
 function Flags({ view: { flags, atFlag, you }, sides }: { view: View; sides: Character[] }) {
   const here = flags.find((f) => f.letter === atFlag?.letter)
@@ -308,6 +322,19 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
       // Chrome refuses for about a second after Esc.
       () => setProblem('The browser did not capture the mouse. Wait a second and click again.'),
     )
+  const paused = loaded && !over && !locked
+  useEffect(() => {
+    if (!paused) return
+    const back = (e: MouseEvent) => void (leaves(e) && resume())
+    // Whichever button of the menu is under the mouse stays unpressed.
+    const swallow = (e: MouseEvent) => void (leaves(e) && e.stopPropagation())
+    document.addEventListener('mousedown', back)
+    document.addEventListener('click', swallow, true)
+    return () => {
+      document.removeEventListener('mousedown', back)
+      document.removeEventListener('click', swallow, true)
+    }
+  }, [paused])
   const props = { settings, entrants, hud, minimap, glare, onView: setView }
   const minutes = view && `${Math.floor(view.secondsLeft / 60)}:${String(view.secondsLeft % 60).padStart(2, '0')}`
 
@@ -384,15 +411,24 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
           <Log lines={view.log} />
           {view.shop && <Shop view={view} />}
           <Hurt health={view.you.health} />
+          <Arrival health={view.you.health} side={settings.character} />
           {view.canPick && (
             <p className="message take">
               <kbd>E</kbd> Take {view.canPick}
             </p>
           )}
           {view.you.health === 0 && (
-            <p className="message" role="status">
+            <div className={`message ${view.watching ? 'watching' : ''}`} role="status">
+              {view.watching && (
+                <p>
+                  View of <b className={view.watching.character}>{view.watching.name}</b>
+                </p>
+              )}
               You were killed. {view.you.respawnIn > 0 ? `Respawning in ${view.you.respawnIn}` : 'You are out of this match.'}
-            </p>
+              <small>
+                <kbd>Space</kbd> {view.watching ? 'Another view' : "Another player's view"}
+              </small>
+            </div>
           )}
           {!locked && (
             <div className="start">

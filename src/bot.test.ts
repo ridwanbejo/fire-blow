@@ -86,6 +86,37 @@ test('throws smoke between itself and the enemy when badly hurt', () => {
   assert.equal(play(100), undefined)
 })
 
+test('finds the way from the tracks onto every bridge and gallery of wz_train1, and through the train', async () => {
+  await physicsReady
+  const { nav } = new Arena(await loadMap('wz_train1'))
+  const from = nav.nearest({ x: -10, z: -2, y: 0 })
+  // Both bridges, both galleries, the two coaches and the engine room.
+  for (const goal of [{ x: 2, y: 4.9, z: 14 }, { x: -4, y: 4.9, z: -24 }, { x: 27, y: 4.9, z: -6 }, { x: -27, y: 4.9, z: 4 }, { x: -5, y: 1.05, z: -24 }, { x: -1, y: 1.05, z: -3 }, { x: 3, y: 1.05, z: 14 }]) {
+    const way = nav['path'](from, nav['closest'](goal))
+    assert.ok(way.length && Math.hypot(way.at(-1)!.x - goal.x, way.at(-1)!.z - goal.z) < 2, `no way to ${Object.values(goal)}`)
+  }
+})
+
+for (const [map, floors] of [['wz_simpang-lima1', 4], ['wz_italy1', 8]] as const)
+  test(`finds the way from both starts of ${map} to the top of every staircase and back, and jumps through no wall`, async () => {
+    await physicsReady
+    const arena = new Arena(await loadMap(map))
+    const { nav } = arena
+    assert.equal(nav['stairs'].length, floors)
+    for (const start of arena.starts) {
+      for (const stairs of nav['stairs']) {
+        const room = stairs.at(-1)!
+        for (const [from, goal] of [[start, room], [room, start]]) {
+          const way = nav['path'](from, nav['closest'](goal))
+          assert.ok(way.length && Math.hypot(way.at(-1)!.x - goal.x, way.at(-1)!.z - goal.z) < 2, `no way from ${[from.x, from.z]} to ${[goal.x, goal.z]}`)
+        }
+      }
+    }
+    const jumps = [...nav['links']].flatMap(([i, links]) => links.filter(({ over }) => over.jump).map(({ to }) => [nav['spot'](i), nav['spot'](to)]))
+    assert.ok(jumps.length > 8)
+    for (const [a, b] of jumps) assert.ok(arena.open(new Vector3(a.x, a.y + 0.7, a.z), new Vector3(b.x, a.y + 0.7, b.z)), `a wall between ${[a.x, a.z]} and ${[b.x, b.z]}`)
+  })
+
 test('climbs every staircase to an enemy on the roof, and jumps off to one on the ground', async () => {
   await physicsReady
   for (const map of ['wz_desert1', 'wz_desert2'] as const) {

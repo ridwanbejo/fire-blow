@@ -14,8 +14,9 @@ Open the address it prints. Esc pauses and frees the mouse.
 | --- | --- |
 | W A S D | move (3.2 m/s, the speed of the `pistol-run` clip) |
 | Shift (hold) | walk |
-| Control or C (hold) | crouch. With Control held some browsers on a Mac take a click for a right click, which does not shoot; C has no such trouble |
-| Space | jump (separate clips for standing and moving) |
+| Control or C (hold) | crouch. Hold C to shoot crouched, because a click with Control held leaves the game |
+| Control + left click | pause and free the mouse, and the same again to play on. It never shoots (`src/pause.ts`) |
+| Space | jump (separate clips for standing and moving); when killed, the view of a random player still standing, another one each time |
 | Mouse / trackpad | aim |
 | Left click | shoot; hold for full auto |
 | Right click | zoom, one step per click, then off (`zoom` in `src/weapons.ts`). It never shoots |
@@ -30,7 +31,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 | H | open or close the shop; while it is open a number chooses a shelf, the next number buys (`SHELVES` in `src/Game.tsx`) |
 | Tab | show or hide the ranking |
 | Mouse wheel | scroll the event log |
-| V | camera: third person / first person |
+| V | camera: third person / first person, also for the view of someone else |
 
 ## Rules
 
@@ -81,6 +82,7 @@ Open the address it prints. Esc pauses and frees the mouse.
 - Computer players buy hand grenades, throw them at enemies 9.5 to 24 m away without teammates near, and run from them (`evasive`).
 - A bullet mark is as wide as the bullet (`bullet` in `src/weapons.ts`, 9 mm) and always lies fully on what was hit (`settleMark` in `src/arena.ts`).
 - Whoever dies plays the `dying` clip and stays on the spot.
+- Whoever comes back is teleported in: a curtain of light in the colour of the side, in which the body builds up from the feet (`src/teleport.ts`). They can move and be hit meanwhile.
 - Computer players each go where no teammate is or is heading (`newWay` in `src/bot.ts`). They pick up ammo without a key.
 - They sidestep when aimed or shot at, and hide when hit, when out of rounds and now and then to lie in wait.
   `evasive` in `SKILLS` sets how often; easy opponents never do.
@@ -122,6 +124,9 @@ Put `name.glb` and `name_top.png` in `maps` of the assets folder, and `name_eye_
 all others (walls, containers) block people and bullets,
 `crate_1`, `drum_1`, `barrier_1`, `bench_1` and `generator_1` with any number do too, and can be blown away (`LOOSE` in the build script),
 and `SpawnA` and `SpawnB` are the team starts.
+`deck...` is a floor one can also walk under (the bridges and galleries of `wz_train1`, the upper floors of `wz_simpang-lima1`, the terraces of `wz_italy1`), `railing...` beside it stops a walker but not a jump,
+`netting...` stops people but not bullets, and `glass...` and `soft...` stop nobody. On a map with decks `src/nav.ts` keeps a second layer of cells for them, up to `UPPER` in `src/arena.ts`.
+Every `Stairs_1_foot` needs its `Stairs_1_top`, at the height of the floor it leads to, with the way between them free.
 
 ## Where the motion comes from
 

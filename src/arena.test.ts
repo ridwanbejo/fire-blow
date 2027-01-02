@@ -31,7 +31,8 @@ test('on every map the nine flags stand on the ground, apart from each other and
     const arena = new Arena(await loadMap(map))
     const flags = placeFlags(arena.starts, ({ x, z }) => {
       const at = arena.nav.nearest({ x, z, y: 0 })
-      assert.ok(Math.hypot(at.x - x, at.z - z) < 3, `${map}: ${[x, z]} moved to ${[at.x, at.z]}`)
+      // In the middle of wz_italy1 stands a fountain.
+      assert.ok(Math.hypot(at.x - x, at.z - z) < (x || z ? 3 : 5), `${map}: ${[x, z]} moved to ${[at.x, at.z]}`)
       return at
     })
     for (const { letter, at } of flags) {
@@ -98,6 +99,64 @@ for (const [map, stairs] of Object.entries(STAIRS))
     // Nobody climbs the side of a staircase.
     if (map === 'wz_desert2') assert.ok(walker(arena, [42, -20]).go([49, -20]).y < 1)
   })
+
+test('on wz_train1 one walks under and over the bridges, into the train, and jumps off the railings', async () => {
+  await physicsReady
+  const arena = new Arena(await loadMap('wz_train1'))
+  const stairs = arena.nav['stairs']
+  assert.equal(stairs.length, 12)
+  for (const [foot, top] of stairs) {
+    const { y } = walker(arena, [foot.x, foot.z]).go([top.x, top.z])
+    assert.ok(Math.abs(y - top.y!) < 0.3, `stairs at ${[foot.x, foot.z]}: ${y} instead of ${top.y}`)
+  }
+  // The middle of a bridge, with the track below it, and what lies beside the bridge.
+  const [x, z] = [-1.1, 14.8]
+  assert.ok(arena.ground({ x, z }) < 0.3 && Math.abs(arena.ground({ x, y: 4.9, z }) - 4.9) < 0.1)
+  const { rig, go } = walker(arena, [x, z])
+  rig.root.position.y = 4.9
+  assert.ok(go([x + 1, z + 5], 1).y > 4.8, 'the railing stops a walker')
+  rig.jumping = true
+  go([x + 1, z + 5], 0.8)
+  rig.jumping = false
+  assert.ok(go([x + 1, z + 5], 1.5).y < 0.3, 'a jump gets over the railing')
+})
+
+test('on wz_simpang-lima1 four staircases lead to upper floors, and the street is free below the balconies', async () => {
+  await physicsReady
+  const arena = new Arena(await loadMap('wz_simpang-lima1'))
+  const stairs = arena.nav['stairs']
+  assert.equal(stairs.length, 4)
+  for (const [foot, top] of stairs) {
+    const { y } = walker(arena, [foot.x, foot.z]).go([top.x, top.z])
+    assert.ok(Math.abs(y - top.y!) < 0.3, `stairs at ${[foot.x, foot.z]}: ${y} instead of ${top.y}`)
+  }
+  const [x, z] = [-2.5, -24.9]
+  assert.ok(arena.ground({ x, z }) < 0.3 && Math.abs(arena.ground({ x, y: 3.9, z }) - 3.9) < 0.1)
+})
+
+test('on wz_italy1 eight staircases lead to the terraces, one walks under them, and crates, drums and barriers block the way until blown up', async () => {
+  await physicsReady
+  const arena = new Arena(await loadMap('wz_italy1'))
+  const stairs = arena.nav['stairs']
+  assert.equal(stairs.length, 8)
+  for (const [foot, top] of stairs) {
+    const { y } = walker(arena, [foot.x, foot.z]).go([top.x, top.z])
+    assert.ok(Math.abs(y - top.y!) < 0.3, `stairs at ${[foot.x, foot.z]}: ${y} instead of ${top.y}`)
+  }
+  const [x, z] = [-16.4, -26.3]
+  assert.ok(arena.ground({ x, z }) < 0.3 && Math.abs(arena.ground({ x, y: 3.5, z }) - 3.5) < 0.1)
+  for (const [kind, kick] of Object.entries({ crate: 9, drum: 10, barrier: 6 })) {
+    const { body } = arena.loose.find((thing) => thing.kick === kick && Math.hypot(thing.body.translation().x, thing.body.translation().z) > 50 === (kind === 'crate'))! // a crate near a gate, not one in a courtyard
+    const at = new Vector3().copy(body.translation() as Vector3)
+    for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const { x, z } = walker(arena, [at.x + dx, at.z + dz]).go([at.x, at.z], 2)
+      assert.ok(Math.hypot(x - at.x, z - at.z) > 0.5, `one walks through the ${kind}`)
+    }
+    arena.blast(at.clone().setLength(at.length() - 1.3))
+    for (let i = 0; i < 120; i++) arena.step(1 / 60)
+    assert.ok(at.distanceTo(body.translation() as Vector3) > 0.5, `the ${kind} has not moved`)
+  }
+})
 
 test('only the pond is wet', async () => {
   await physicsReady

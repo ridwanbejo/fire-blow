@@ -8,6 +8,7 @@ import type { Flag } from './flags.ts'
 import { Life } from './life.ts'
 import { type Character, type Entrant, type Standing, money } from './match.ts'
 import type { Spot } from './nav.ts'
+import { Materialize } from './teleport.ts'
 import { AMMO, type AmmoKind, GRENADES, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, MEDKIT, type Weapon } from './weapons.ts'
 
 const UP = new Vector3(0, 1, 0)
@@ -52,6 +53,9 @@ export class Fighter implements Standing {
   yaw = 0
   pitch = 0
   crouching = false
+  /** The camera looks out of these eyes. */
+  firstPerson = false
+  private body: Materialize
   /** Grenades in the bag. */
   grenades: Record<GrenadeKind, number> = { hand: 0, smoke: 0, flash: 0 }
   medkits = 0
@@ -89,6 +93,8 @@ export class Fighter implements Standing {
     if (rules.unlimited) this.grenades = { hand: Infinity, smoke: Infinity, flash: Infinity }
     // Loaded models are cached and shared, so every fighter works on a copy.
     this.rig = new CharacterRig(clone(model.scene), model.animations, copies(guns), copies(grenades), who.look)
+    this.body = new Materialize(who.character)
+    this.rig.paint((material) => this.body.skin(material))
   }
 
   get health() {
@@ -295,6 +301,8 @@ export class Fighter implements Standing {
     this.killed++
     this.blind = 0
     this.engaged = false
+    this.body.end()
+    this.rig.showGun(true)
     this.rig.die()
     return true
   }
@@ -310,6 +318,7 @@ export class Fighter implements Standing {
       return false
     }
     this.rig.revive()
+    this.body.begin()
     return true
   }
 
@@ -340,11 +349,12 @@ export class Fighter implements Standing {
     rig.falling = false
   }
 
-  animate(dt: number, firstPerson = false) {
+  animate(dt: number) {
+    this.rig.showGun(this.body.update(dt, this.position.y) > 0.7)
     this.wait = Math.max(-dt, this.wait - dt)
     this.blind = Math.max(0, this.blind - dt)
     const reloading = this.rig.reloadLeft > 0
-    this.rig.update({ dt, velocity: this.velocity, crouching: this.crouching, pitch: this.pitch, firstPerson })
+    this.rig.update({ dt, velocity: this.velocity, crouching: this.crouching, pitch: this.pitch, firstPerson: this.firstPerson })
     if (reloading && this.rig.reloadLeft === 0) {
       const rounds = MathUtils.clamp(this.weapon.magazine - this.magazine, 0, this.reserve)
       this.loaded[this.gun] += rounds

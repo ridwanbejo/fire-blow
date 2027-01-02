@@ -35,6 +35,8 @@ const GRENADES = 4
 const SHAPE = 16 // what bullets hit: the exact shape
 const PUFF = 32 // smoke
 const WATER = 64
+const DECK = 128 // bridges, upper floors and the roofs of trains: ground for whoever is up there, a ceiling for those below
+const NET = 256 // wire netting: stops people, but neither looks nor bullets
 const QUERY = 1 << 15 // nothing in the world is this, so whatever meets only this touches nothing
 const is = (what: number, meets = 0xffff) => ((what << 16) | meets) >>> 0
 const only = (what: number) => ((0xffff << 16) | what) >>> 0
@@ -53,6 +55,7 @@ const THROWN = {
   shell: { shape: () => RAPIER.ColliderDesc.capsule(0.018, 0.007), density: 3000, bounce: 0.45 },
   spark: { shape: () => RAPIER.ColliderDesc.ball(0.012), density: 1000, bounce: 0.55 },
 }
+const UPPER = 5.6 // from here one looks for decks
 const DOWN = { x: 0, y: -1, z: 0 }
 
 export interface Impact {
@@ -85,6 +88,8 @@ function corners({ geometry, matrixWorld }: Mesh) {
 export class Arena {
   readonly world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
   readonly nav: NavGrid
+  /** Whether the map has places one can walk both on and under. */
+  private decks = false
   /** Team starts, from the SpawnA and SpawnB nodes of the map. */
   readonly starts: Vector3[]
   readonly loose: Loose[] = []
@@ -121,13 +126,17 @@ export class Arena {
       const water = o.name.startsWith('water')
       const trim = o.name.startsWith('trim') // beams, shutters and the like stop bullets, nobody else
       const soft = o.name.startsWith('soft') // plants and washing stop nothing
+      const deck = o.name.startsWith('deck')
+      const rail = o.name.startsWith('rail') // like a ledge, but along a deck
+      const net = o.name.startsWith('net')
       o.receiveShadow = true
-      o.castShadow = wall || soft || ledge || trim
-      if (soft) return
+      o.castShadow = wall || soft || ledge || trim || deck || rail || net
+      if (soft || o.name.startsWith('glass')) return
+      this.decks ||= deck
       if (o.name.startsWith('ground')) bounds.expandByObject(o)
       const vertices = corners(o)
       const indices = new Uint32Array(o.geometry.index?.array ?? Array(vertices.length / 3).keys())
-      this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9).setCollisionGroups(is(wall ? WALL | SHAPE : ledge ? WALL | SHAPE | GROUND : water ? WATER : trim ? SHAPE : GROUND, water || trim ? QUERY : undefined)))
+      this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9).setCollisionGroups(is(wall ? WALL | SHAPE : ledge ? WALL | SHAPE | GROUND : water ? WATER : trim ? SHAPE : deck || rail ? WALL | SHAPE | DECK : net ? NET : GROUND, water || trim ? QUERY : undefined)))
     })
     this.addLoose(loose)
     this.walker = this.world.createCollider(RAPIER.ColliderDesc.capsule(BODY.half, BODY.radius).setSensor(true).setCollisionGroups(is(8)))
@@ -135,11 +144,17 @@ export class Arena {
     const probe = new RAPIER.Cuboid(0.75, 0.7, 0.75)
     const upright = { x: 0, y: 0, z: 0, w: 1 }
     const half = Math.min(bounds.max.x, bounds.max.z)
-    this.nav = new NavGrid(half, (x, z) => {
-      const heights = [-0.7, 0, 0.7].flatMap((dx) => [-0.7, 0, 0.7].map((dz) => this.ground({ x: x + dx, z: z + dz })))
+    // Narrow places such as the inside of a train need a finer grid.
+    const cell = this.decks ? 1 : 1.5
+    const room = this.decks ? 0.47 : 0.7
+    if (this.decks) probe.halfExtents = { x: 0.5, y: 0.7, z: 0.5 }
+    this.nav = new NavGrid(half, (x, z, upper) => {
+      const spots = [-room, 0, room].flatMap((dx) => [-room, 0, room].map((dz) => ({ x: x + dx, z: z + dz })))
+      const heights = spots.map((s) => (upper ? this.down(s, UPPER, DECK) : this.ground(s)))
+      if (upper && heights.every((h) => h === -Infinity)) return undefined
       const [low, high] = [Math.min(...heights), Math.max(...heights)]
-      return high - low > STEP || this.world.intersectionWithShape({ x, y: high + 1.05, z }, upright, probe, undefined, only(WALL)) !== null ? null : this.ground({ x, z })
-    }, this.stairs(map))
+      return high - low > STEP || this.world.intersectionWithShape({ x, y: high + 1.05, z }, upright, probe, undefined, only(WALL | NET)) !== null ? null : heights[4]
+    }, this.stairs(map), cell, this.decks, (a, b) => this.open(new Vector3(a.x, a.y! + 0.7, a.z), new Vector3(b.x, a.y! + 0.7, b.z))) // just above a railing
     this.starts = ['SpawnA', 'SpawnB'].flatMap((name) => map.getObjectByName(name)?.position.clone() ?? [])
   }
 
@@ -157,6 +172,9 @@ export class Arena {
           const side = new Vector3(-way.z, 0, way.x).multiplyScalar(room)
           const at = (far: number) => top.clone().addScaledVector(way, far)
           if (Array.from({ length: 40 }, (_, i) => at((i + 1) / 10)).some((p) => !flat(p) || !flat(p.clone().add(side)) || !flat(p.clone().sub(side)))) continue
+          // In narrow places the way must not run into a wall.
+          const aside = new Vector3(-way.z, 0, way.x).multiplyScalar(0.5)
+          if (this.decks && [-1, 0, 1].some((s) => this.sight(top.clone().setY(top.y + 1.05).addScaledVector(aside, s), way, 4) < 4)) continue
           found.push([o.position.clone(), top.clone(), at(3)])
           return
         }
@@ -210,7 +228,7 @@ export class Arena {
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setLinvel(velocity.x, velocity.y, velocity.z).setAngvel({ x: 9, y: 2, z: 5 }).setCcdEnabled(true).setAngularDamping(1.5),
     )
-    this.world.createCollider(shape().setDensity(density).setFriction(0.9).setRestitution(bounce).setCollisionGroups(is(GRENADES, GROUND | WALL)), body)
+    this.world.createCollider(shape().setDensity(density).setFriction(0.9).setRestitution(bounce).setCollisionGroups(is(GRENADES, GROUND | WALL | NET)), body)
     this.flying++
     return body
   }
@@ -277,7 +295,7 @@ export class Arena {
 
   /** Whether a character standing there would be inside a wall. */
   private inWall({ x, y, z }: Vector3) {
-    return this.world.intersectionWithShape({ x, y: y + BODY.centre, z }, this.walker.rotation(), this.walker.shape, undefined, only(WALL), undefined, undefined, (c) => !c.parent()) !== null
+    return this.world.intersectionWithShape({ x, y: y + BODY.centre, z }, this.walker.rotation(), this.walker.shape, undefined, only(WALL | NET), undefined, undefined, (c) => !c.parent()) !== null
   }
 
   /** Gets whoever came down next to a wall out of it, up to `far` metres at once. */
@@ -309,21 +327,29 @@ export class Arena {
       const collider = body.collider(0)
       if (new Vector3(x, y, z).distanceTo(this.walker.translation() as Vector3) < half.length() + 1 && collider.intersectsShape(this.walker.shape, this.walker.translation(), this.walker.rotation())) inside.add(collider.handle)
     }
-    this.controller.computeColliderMovement(this.walker, { x: delta.x, y: 0, z: delta.z }, undefined, only(WALL), (c) => !inside.has(c.handle))
+    this.controller.computeColliderMovement(this.walker, { x: delta.x, y: 0, z: delta.z }, undefined, only(WALL | NET), (c) => !inside.has(c.handle))
     const { x, z } = this.controller.computedMovement()
     // Nobody climbs the side of a staircase. Slide along it instead.
     for (const [dx, dz] of [[x, z], [x, 0], [0, z]]) {
-      if (this.ground({ x: position.x + dx, z: position.z + dz }) > position.y + STEP) continue
+      if (this.ground({ x: position.x + dx, y: position.y, z: position.z + dz }) > position.y + STEP) continue
       position.x += dx
       position.z += dz
       return
     }
   }
 
-  ground({ x, z }: Spot) {
+  /** The height of what lies below a place, seen from `top`. */
+  private down({ x, z }: Spot, top: number, what: number) {
     // Two rays, because one that meets the edge between two triangles exactly goes through.
-    const down = (dx: number, dz: number) => 5 - (this.world.castRay(new RAPIER.Ray({ x: x + dx, y: 5, z: z + dz }, DOWN), 10, true, undefined, only(GROUND))?.timeOfImpact ?? 5)
-    return Math.max(down(0, 0), down(0.004, 0.003))
+    const ray = (dx: number, dz: number) => top - (this.world.castRay(new RAPIER.Ray({ x: x + dx, y: top, z: z + dz }, DOWN), 10, true, undefined, only(what))?.timeOfImpact ?? Infinity)
+    return Math.max(ray(0, 0), ray(0.004, 0.003))
+  }
+
+  /** What one stands on. Given a height, that can also be a deck which someone that high can reach. */
+  ground(at: Spot) {
+    const found = this.down(at, 5, GROUND)
+    const ground = found === -Infinity ? 0 : found
+    return this.decks && at.y !== undefined ? Math.max(ground, this.down(at, at.y + STEP, DECK)) : ground
   }
 
   /** Where a bullet meets the map. */

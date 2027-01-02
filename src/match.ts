@@ -102,6 +102,13 @@ export function rank<T extends Standing>(fighters: T[], match: Settings['match']
   return [...fighters].sort((a, b) => alive(b) - alive(a) || b.score - a.score || a.killed - b.killed || b.health - a.health)
 }
 
+/** Someone else to watch after one's own death: anyone still standing, and another one each time if there is another. */
+export function another<T extends Standing>(fighters: T[], watched?: T): T | undefined {
+  const standing = fighters.filter((f) => f.health > 0)
+  const others = standing.filter((f) => f !== watched)
+  return others[Math.floor(Math.random() * others.length)] ?? standing[0]
+}
+
 /** The winning team, or null for a draw. Most flags wins, a deathmatch goes to the team with more people standing; if that is even, the score decides. */
 export function winningTeam(fighters: Standing[], match: Settings['match'], flags: Pick<Flag, 'owner'>[] = []) {
   const sum = (team: number, value: (f: Standing) => number) => fighters.filter((f) => f.team === team).reduce((n, f) => n + value(f), 0)
