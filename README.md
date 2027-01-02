@@ -132,6 +132,10 @@ Sounds are in `public/sfx`. The explosion, the shots of the rifles, the flash gr
 if you replace those files, update the times in `src/audio.ts`. `water-step.mp3` holds seven steps out of `water-step_sspsurvival.mp3`,
 which the game does not load itself.
 
+`npm run build` puts the game in `dist`. It packs the models there to about half their size (`scripts/compact.ts`) and leaves those in `public` alone.
+Triangles, motions and pictures stay the same; corners are rounded to at most 0.5 mm on a map and about 0.01 mm on a character.
+`dist` works at the root of a server or in any folder of it, as long as the address of a folder ends in `/`. Use `asset()` from `src/assets.ts` for the address of any file in `public`.
+
 `npm run assets -- /path/to/Released` rebuilds `public/models` and `public/maps` from the original files, which it only reads.
 It needs the ten rigged and repainted characters (`police-animated.glb`, `rioter-animated.glb` and `<name>-animated.glb` for each name in `RIGGED`) in `characters/painted`,
 and the map files in `maps`.

@@ -1,9 +1,10 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import { type DirectionalLight, Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, type Object3D, type PerspectiveCamera, PlaneGeometry, type PointLight, Quaternion, Ray, Raycaster, SkinnedMesh, Sprite, SpriteMaterial, Texture, Vector2, Vector3 } from 'three'
-import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { ammoBox } from './ammo-box.ts'
 import { Arena, greyMap, type Impact, physicsReady } from './arena.ts'
+import { asset, ModelLoader } from './assets.ts'
 import { sfx } from './audio.ts'
 import { type Hit, hitBody } from './body.ts'
 import { Bot, SKILLS, type World } from './bot.ts'
@@ -19,7 +20,7 @@ import { type Cloud, Smoke } from './smoke.ts'
 import { Flagpoles, graffiti, picture } from './scenery.ts'
 import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, SMOKE, blastDamage, flashSeconds, lob, speedWith } from './weapons.ts'
 
-export const MODELS = ['9mm-pistol', 'hand-grenade', 'smoke-grenade', 'flash-grenade', ...GUN_KINDS.slice(1).map((kind) => `${kind}-rifle`)].map((name) => `/models/${name}.glb`)
+export const MODELS = ['9mm-pistol', 'hand-grenade', 'smoke-grenade', 'flash-grenade', ...GUN_KINDS.slice(1).map((kind) => `${kind}-rifle`)].map((name) => asset(`models/${name}.glb`))
 const VIEW = 60 // degrees
 const SIGN_RANGE = 15 // metres from which the name of a thing on the ground can be read
 const ELBOW_ROOM = 0.6 // closest two characters can get
@@ -259,8 +260,8 @@ export function TrainingGame(props: Omit<GameProps, 'map'>) {
 }
 
 export function MapGame(props: Omit<GameProps, 'map'>) {
-  const url = `/maps/${props.settings.map}.glb`
-  const { scene } = useLoader(GLTFLoader, url)
+  const url = asset(`maps/${props.settings.map}.glb`)
+  const { scene } = useLoader(ModelLoader, url)
   useMemo(() => {
     // The graphics card has its own copy, so the decoded pictures can go.
     scene.traverse((o) => {
@@ -268,22 +269,22 @@ export function MapGame(props: Omit<GameProps, 'map'>) {
       for (const texture of Object.values(o.material)) if (texture instanceof Texture) texture.onUpdate = () => texture.source.data.close?.()
     })
   }, [scene])
-  useEffect(() => () => useLoader.clear(GLTFLoader, url), [url])
+  useEffect(() => () => useLoader.clear(ModelLoader, url), [url])
   return <Game {...props} map={scene} />
 }
 
 function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProps) {
   use(physicsReady)
-  const models = useLoader(GLTFLoader, MODELS)
+  const models = useLoader(ModelLoader, MODELS)
   const [guns, grenades] = useMemo(() => {
     const [pistol, hand, smoke, flash, ...rest] = models
     return [Object.fromEntries(GUN_KINDS.map((kind, i) => [kind, i ? rest[i - 1] : pistol])) as unknown as Record<GunKind, GLTF>, { hand, smoke, flash }]
   }, [models])
   // Only the characters that take part are loaded, and they go after the match.
   const looks = useMemo(() => [...new Set(entrants.map((who) => who.look))], [entrants])
-  const urls = useMemo(() => looks.map((look) => `/models/${look}.glb`), [looks])
-  const bodies = useLoader(GLTFLoader, urls)
-  useEffect(() => () => useLoader.clear(GLTFLoader, urls), [urls])
+  const urls = useMemo(() => looks.map((look) => asset(`models/${look}.glb`)), [looks])
+  const bodies = useLoader(ModelLoader, urls)
+  useEffect(() => () => useLoader.clear(ModelLoader, urls), [urls])
   const { camera, gl, scene } = useThree()
   const flash = useRef<PointLight>(null)
   const sun = useRef<DirectionalLight>(null)

@@ -1,3 +1,4 @@
+import { asset } from './assets.ts'
 import type { GunKind } from './weapons.ts'
 
 /** Two seconds of an explosion: a crack, then rumbling noise, over a thump that drops in pitch. There is no recording for it. */
@@ -97,7 +98,7 @@ ears.frequency.value = 20000
 ears.connect(context.destination)
 const buffers = new Map<Sound, AudioBuffer>()
 for (const name of NAMES) {
-  fetch(`/sfx/${name}.mp3`)
+  fetch(asset(`sfx/${name}.mp3`))
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((data) => context.decodeAudioData(data))
     .then((buffer) => buffers.set(name, buffer))

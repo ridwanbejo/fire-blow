@@ -1,13 +1,13 @@
 import { useLoader } from '@react-three/fiber'
 import { Component, type ReactNode, useState } from 'react'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { ModelLoader } from './assets.ts'
 import { MODELS } from './Game.tsx'
 import { Match } from './Match.tsx'
 import { type Settings, TRAINING } from './match.ts'
 import { Credits, Menu } from './Menu.tsx'
 import { Setup } from './Setup.tsx'
 
-useLoader.preload(GLTFLoader, MODELS)
+useLoader.preload(ModelLoader, MODELS)
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { message?: string }> {
   state: { message?: string } = {}

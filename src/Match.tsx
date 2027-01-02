@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useLoader } from '@react-three/fiber'
 import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BackSide, LinearFilter, type Mesh, SRGBColorSpace, TextureLoader } from 'three'
+import { asset } from './assets.ts'
 import { sfx, unlockAudio } from './audio.ts'
 import { type Line, MapGame, SHELVES, TrainingGame, type View } from './Game.tsx'
 import { holdsAll } from './flags.ts'
@@ -33,7 +34,7 @@ const CONTROLS = [
 
 /** The sky on a ball around the camera. As a scene background three.js would unfold it to a cube of three times the size. */
 function Sky() {
-  const url = '/maps/clear_sky.jpg'
+  const url = asset('maps/clear_sky.jpg')
   const texture = useLoader(TextureLoader, url)
   texture.colorSpace = SRGBColorSpace
   texture.generateMipmaps = false
@@ -119,14 +120,14 @@ function Shop({ view: { you, shelf, guns, room, grenades, medkits } }: { view: V
           SHELVES.map(({ name, picture }, i) => (
             <li key={name}>
               <kbd>{i + 1}</kbd>
-              <img src={`/shop/${picture}.webp`} alt="" />
+              <img src={asset(`shop/${picture}.webp`)} alt="" />
               <h3>{name}</h3>
             </li>
           ))}
         {goods?.map(({ name, picture, amount, price, full }, i) => (
           <li key={name} className={full || money(you) < price ? 'out' : ''}>
             <kbd>{i + 1}</kbd>
-            <img src={`/shop/${picture}.webp`} alt="" />
+            <img src={asset(`shop/${picture}.webp`)} alt="" />
             <h3>{name}</h3>
             <p>{full || amount}</p>
             <b>${price}</b>
@@ -322,7 +323,7 @@ export function Match({ settings, onAgain, onExit }: { settings: Settings; onAga
       </Canvas>
       {!view && (
         <div className="loading">
-          <img src={training ? '/menu/key-art.webp' : `/maps/${settings.map}_eye.webp`} alt="" />
+          <img src={asset(training ? 'menu/key-art.webp' : `maps/${settings.map}_eye.webp`)} alt="" />
           <h1>{training ? 'Training ground' : settings.map}</h1>
           <p role="status">Loading</p>
           <div />

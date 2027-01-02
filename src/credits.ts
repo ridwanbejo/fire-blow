@@ -20,7 +20,7 @@ export const CREDITS: Record<string, Credit[]> = {
     { name: '@gltf-transform/core', role: 'model processing', license: 'MIT', url: 'https://gltf-transform.dev/' },
     { name: '@gltf-transform/extensions', role: 'model processing', license: 'MIT', url: 'https://gltf-transform.dev/' },
     { name: '@gltf-transform/functions', role: 'model processing', license: 'MIT', url: 'https://gltf-transform.dev/' },
-    { name: 'meshoptimizer', role: 'model simplification', license: 'MIT', url: 'https://github.com/zeux/meshoptimizer' },
+    { name: 'meshoptimizer', role: 'model simplification and packing', license: 'MIT', url: 'https://github.com/zeux/meshoptimizer' },
     { name: 'sharp', role: 'texture processing', license: 'Apache-2.0', url: 'https://sharp.pixelplumbing.com/' },
     { name: '@types/node', role: 'type definitions', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },
     { name: '@types/react', role: 'type definitions', license: 'MIT', url: 'https://github.com/DefinitelyTyped/DefinitelyTyped' },

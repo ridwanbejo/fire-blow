@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { asset } from './assets.ts'
 import { MAPS } from './maps.ts'
 import { type Character, FLAG_RESPAWN, FUNDS, LOOKS, type Look, NAMES, RESPAWNS, type Settings } from './match.ts'
 import { Screen } from './Menu.tsx'
@@ -50,7 +51,7 @@ export function Setup({ last, onBegin, onBack }: { last?: Settings; onBegin: (se
             className="character"
             value={look}
             onChange={(look) => set({ look })}
-            options={LOOKS[character].map((look) => [look, <><img src={`/menu/${look}.webp`} alt="" />{NAMES[look]}</>])}
+            options={LOOKS[character].map((look) => [look, <><img src={asset(`menu/${look}.webp`)} alt="" />{NAMES[look]}</>])}
           />
         </section>
         <section className="rules">
@@ -102,9 +103,9 @@ export function Setup({ last, onBegin, onBack }: { last?: Settings; onBegin: (se
           </label>
         </section>
         <section className="map">
-          <img className="eye" src={`/maps/${map}_eye.webp`} alt={`${map} at eye level`} />
+          <img className="eye" src={asset(`maps/${map}_eye.webp`)} alt={`${map} at eye level`} />
           <Choice label="Map" value={map} onChange={(map) => set({ map })} options={MAPS.map((name) => [name, name])} />
-          <img className="top" src={`/maps/${map}_top.webp`} alt={`${map} from above`} />
+          <img className="top" src={asset(`maps/${map}_top.webp`)} alt={`${map} from above`} />
         </section>
         <footer>
           <button type="button" onClick={onBack}>
