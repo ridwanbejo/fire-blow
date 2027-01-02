@@ -9,8 +9,8 @@ import { reorder } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 
 /** Exponents of two: corners are rounded to multiples of 2 to the power of this. Skin weights are made to add up to 1 again by three.js. */
-const STEPS: Record<string, number> = { NORMAL: -10, TEXCOORD_0: -15, WEIGHTS_0: -13, _SWAY: -12 }
-const FINENESS = 17 // 1/131072 of the size of a mesh: about 0.01 mm on a character, at most 0.5 mm on a whole map
+export const STEPS: Record<string, number> = { NORMAL: -10, TEXCOORD_0: -15, WEIGHTS_0: -13, _SWAY: -12 }
+const FINENESS = 17 // 1/131072 of the size of a mesh: about 0.01 mm on a character, at most 1 mm on the widest map
 
 function positionStep(mesh: Mesh) {
   const size = Math.max(...mesh.listPrimitives().flatMap((prim) => {
@@ -21,13 +21,13 @@ function positionStep(mesh: Mesh) {
 }
 
 /** One accessor can serve several shapes; the finest step wins. */
-function rounding(doc: Document) {
+function rounding(doc: Document, exponents: Record<string, number>) {
   const steps = new Map<Accessor, number>()
   for (const mesh of doc.getRoot().listMeshes()) {
     const position = positionStep(mesh)
     for (const shape of mesh.listPrimitives().flatMap((prim) => [prim, ...prim.listTargets()])) {
       for (const semantic of shape.listSemantics()) {
-        const step = semantic === 'POSITION' ? position : STEPS[semantic]
+        const step = semantic === 'POSITION' ? position : exponents[semantic]
         const accessor = shape.getAttribute(semantic)!
         if (step !== undefined && accessor.getArray() instanceof Float32Array) steps.set(accessor, Math.min(step, steps.get(accessor) ?? Infinity))
       }
@@ -108,14 +108,16 @@ function pack(glb: Buffer) {
   return Buffer.concat([head, text, Buffer.alloc(jsonSize - text.length, ' '), binHead, ...chunks])
 }
 
-export async function compact(glb: Uint8Array) {
+export async function compact(glb: Uint8Array, exponents = STEPS) {
   await MeshoptEncoder.ready
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).setVertexLayout(VertexLayout.SEPARATE)
+  const { json } = await io.binaryToJSON(glb)
+  if (json.extensionsUsed?.includes('EXT_meshopt_compression')) return glb // a large map, packed by `small-map.ts`
   const doc = await io.readBinary(glb)
   // Zeros pack to nothing, a list of where they are not does not.
   for (const accessor of doc.getRoot().listAccessors()) accessor.setSparse(false)
   await doc.transform(reorder({ encoder: MeshoptEncoder }))
-  for (const [accessor, step] of rounding(doc)) {
+  for (const [accessor, step] of rounding(doc, exponents)) {
     accessor.setArray(accessor.getArray()!.map((v) => Math.round(v / 2 ** step) * 2 ** step)) // so that the writer notes the right bounds
     accessor.setExtras({ step }) // for `pack`, which finds the accessors in another order
   }

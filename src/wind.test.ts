@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 
 for (const name of ['wz_desert1', 'wz_desert2', 'wz_italy1']) {
   test(`the cloth of ${name} is held somewhere, hangs somewhere and has no gaps in the wind`, async () => {

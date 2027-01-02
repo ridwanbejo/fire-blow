@@ -17,9 +17,10 @@ test('a wall stops whoever walks into it', async () => {
   assert.ok(position.x > 11 && position.x < TRAINING_SIZE / 2, `${position.x}`)
 })
 
-test('every map has a start for both teams', () => {
+test('every map is below 25 MB and has a start for both teams', () => {
   for (const map of MAPS) {
     const glb = readFileSync(new URL(`../public/maps/${map}.glb`, import.meta.url))
+    assert.ok(glb.length < 25e6, `${map} has ${glb.length} bytes`)
     const { nodes } = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12))) as { nodes: { name?: string }[] }
     for (const spawn of ['SpawnA', 'SpawnB']) assert.ok(nodes.some((n) => n.name === spawn), `${map} has no ${spawn}`)
   }

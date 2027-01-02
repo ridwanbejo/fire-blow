@@ -18,6 +18,7 @@ import { detailDesert } from './desert.mjs'
 import { paintFlash, paintGrenade, paintSmoke } from './grenade.mjs'
 import { paintGun } from './guns.mjs'
 import { gripWeapon, replaceHands, twistArms } from './hands.mjs'
+import { smallMap } from './small-map.ts'
 
 globalThis.window = globalThis // FBXLoader expects a browser global
 const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js')
@@ -340,7 +341,8 @@ for (const name of MAPS) {
     node.getMesh().setName([...kinds][0])
   }
   for (const spawn of ['SpawnA', 'SpawnB']) if (!map.getRoot().listNodes().some((n) => n.getName() === spawn)) throw new Error(`${name} has lost ${spawn}`)
-  await io.write(join(maps, `${name}.glb`), map)
+  const glb = await io.writeBinary(map)
+  writeFileSync(join(maps, `${name}.glb`), glb.length < 25e6 ? glb : await smallMap(glb)) // no map may be larger than 25 MB
   // Those of the desert maps are pictures of the finished map, because the originals show cars.
   if (!name.startsWith('wz_desert')) await sharp(join(src, 'maps', `${name}_top.png`)).resize(800).webp().toFile(join(maps, `${name}_top.webp`))
   // The other eye-level previews are pictures taken in the game.
