@@ -309,7 +309,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
       you.medkits = Infinity
       you.enter(you.position) // loads them
     }
-    const flags = settings.match === 'flags' ? placeFlags(arena.starts, (near) => arena.nav.nearest(near)) : []
+    const flags = settings.match === 'flags' ? placeFlags(arena.starts, ({ x, z }) => arena.nav.nearest({ x, z, y: 0 })) : [] // y: 0 keeps them off the roofs
     return {
       arena,
       area,

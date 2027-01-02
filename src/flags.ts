@@ -2,6 +2,8 @@ import type { Spot } from './nav.ts'
 
 /** How close one must stand to take a flag, in metres. */
 export const REACH = 2.5
+/** How far the upper and the lower flag are from the middle one, as a part of the way from the middle to a base. */
+const SPREAD = 0.65
 const TAKE = 3 // seconds to lower an enemy flag, and as long again to raise one's own
 
 export interface Flag {
@@ -15,13 +17,17 @@ export interface Flag {
 
 const sideOf = (team: number | null) => (team === null ? 0 : team === 0 ? 1 : -1)
 
-/** One flag in each base and halfway to the middle, owned by that team, and one in the middle that nobody owns. */
+/** Nine flags, 1 - 2 - 3 - 2 - 1 from base to base: each base and the two halfway to the middle belong to that team, the three across the middle to nobody. */
 export function placeFlags([a, b]: Spot[], free: (near: Spot) => Spot): Flag[] {
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
-  const half = (s: Spot) => free({ x: (s.x + middle.x) / 2, z: (s.z + middle.z) / 2 })
-  return [free(a), half(a), free(middle), half(b), free(b)].map((at, i) => {
-    const owner = i < 2 ? 0 : i > 2 ? 1 : null
-    return { letter: 'ABCDE'[i], at, owner, hold: sideOf(owner) }
+  // Square to the line between the bases, so that both teams have it equally far.
+  const across = { x: ((b.z - a.z) / 2) * SPREAD, z: ((a.x - b.x) / 2) * SPREAD }
+  const upper = { x: middle.x + across.x, z: middle.z + across.z }
+  const lower = { x: middle.x - across.x, z: middle.z - across.z }
+  const half = (s: Spot, t: Spot) => ({ x: (s.x + t.x) / 2, z: (s.z + t.z) / 2 })
+  return [a, half(a, upper), half(a, lower), upper, middle, lower, half(b, upper), half(b, lower), b].map((spot, i) => {
+    const owner = i < 3 ? 0 : i > 5 ? 1 : null
+    return { letter: 'ABCDEFGHI'[i], at: free(spot), owner, hold: sideOf(owner) }
   })
 }
 

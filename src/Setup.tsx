@@ -9,7 +9,7 @@ const DEFAULTS: Settings = { character: 'police', look: 'police', minutes: 5, ma
 const ABOUT: Record<Settings['match'], string> = {
   deathmatch: 'One life each. The last ones standing win.',
   ranking: 'The killed come back. The highest score wins.',
-  flags: 'Like ranking, in teams. Most flags wins, all five at once.',
+  flags: 'Like ranking, in teams. Most flags wins, all nine at once.',
 }
 
 

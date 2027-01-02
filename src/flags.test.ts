@@ -8,12 +8,14 @@ const wait = (flag: ReturnType<typeof place>[0], near: number[], seconds: number
   for (let t = 0; t < seconds; t += 0.05) pull(flag, new Set(near), 0.05)
 }
 
-test('five flags: base, halfway, middle, halfway, base', () => {
+test('nine flags: base 1 - 2 - 3 - 2 - 1 base, the upper one of each row first', () => {
   const flags = place()
-  assert.deepEqual(flags.map((f) => f.at.x), [-70, -35, 0, 35, 70])
-  assert.deepEqual(flags.map((f) => f.owner), [0, 0, null, 1, 1])
-  wait(flags[2], [], 9)
-  assert.equal(flags[2].owner, null)
+  assert.deepEqual(flags.map((f) => f.at.x), [-70, -35, -35, 0, 0, 0, 35, 35, 70])
+  assert.deepEqual(flags.map((f) => Math.sign(f.at.z)), [0, -1, 1, -1, 0, 1, -1, 1, 0])
+  assert.deepEqual(flags.map((f) => f.owner), [0, 0, 0, null, null, null, 1, 1, 1])
+  assert.equal(new Set(flags.map((f) => f.letter)).size, 9)
+  wait(flags[4], [], 9)
+  assert.equal(flags[4].owner, null)
 })
 
 test('a flag can be taken and reclaimed', () => {

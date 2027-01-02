@@ -49,9 +49,10 @@ Open the address it prints. Esc pauses and frees the mouse.
 
 - One can carry one of each. Whoever is killed drops all but the pistol, with the ammo for them. Up to 16 guns lie around; the oldest goes first.
 - Shots kick the aim up and to the side, and it swings back (`kick`). Empty cartridges and the sparks of a flash grenade are bodies in Rapier (`src/debris.ts`).
-- Capture flag: like ranking, always in teams, with five flags (`src/flags.ts`): one in the middle, one in each base and one halfway.
+- Capture flag: like ranking, always in teams, with nine flags (`src/flags.ts`), 1 - 2 - 3 - 2 - 1 from base to base: one in each base, two halfway to the middle,
+  and three across the middle of the map (upper, middle, lower). The three in the middle belong to nobody at the start.
   Stand in the ring for 3 seconds to lower an enemy flag and 3 more to raise yours. With both teams in the ring nothing moves.
-  A team that has all five wins at once; when the time runs out the team with more flags wins, and with as many each the higher score. Respawning takes at least 30 seconds (`FLAG_RESPAWN` in `src/match.ts`).
+  A team that has all nine wins at once; when the time runs out the team with more flags wins, and with as many each the higher score. Respawning takes at least 30 seconds (`FLAG_RESPAWN` in `src/match.ts`).
   The cloth is simulated in `src/cloth.ts`, once for all flags.
 - Ranking: whoever is killed comes back after 5, 10, 30, 60 or 90 seconds, set under New game. Deathmatch: one life; it ends early once one side is left.
 - Team: both teams start and respawn within a few metres of their own `SpawnA` or `SpawnB`. Solo: anywhere on the map.

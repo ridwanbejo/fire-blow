@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { Object3D, Vector3 } from 'three'
 import { Arena, TRAINING_SIZE, greyMap, physicsReady } from './arena.ts'
 import { Fighter } from './fighter.ts'
+import { placeFlags } from './flags.ts'
 import { loadMap } from './load-map.ts'
 import { MAPS } from './maps.ts'
 import { GRENADE } from './weapons.ts'
@@ -21,6 +22,22 @@ test('every map has a start for both teams', () => {
     const glb = readFileSync(new URL(`../public/maps/${map}.glb`, import.meta.url))
     const { nodes } = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12))) as { nodes: { name?: string }[] }
     for (const spawn of ['SpawnA', 'SpawnB']) assert.ok(nodes.some((n) => n.name === spawn), `${map} has no ${spawn}`)
+  }
+})
+
+test('on every map the nine flags stand on the ground, apart from each other and close to where they belong', async () => {
+  await physicsReady
+  for (const map of MAPS) {
+    const arena = new Arena(await loadMap(map))
+    const flags = placeFlags(arena.starts, ({ x, z }) => {
+      const at = arena.nav.nearest({ x, z, y: 0 })
+      assert.ok(Math.hypot(at.x - x, at.z - z) < 3, `${map}: ${[x, z]} moved to ${[at.x, at.z]}`)
+      return at
+    })
+    for (const { letter, at } of flags) {
+      assert.ok(at.y! < 2, `${map}: ${letter} is on a roof`)
+      for (const other of flags) assert.ok(other.letter === letter || Math.hypot(at.x - other.at.x, at.z - other.at.z) > 20, `${map}: ${letter} is next to ${other.letter}`)
+    }
   }
 })
 
