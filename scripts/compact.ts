@@ -9,7 +9,7 @@ import { reorder } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 
 /** Exponents of two: corners are rounded to multiples of 2 to the power of this. Skin weights are made to add up to 1 again by three.js. */
-const STEPS: Record<string, number> = { NORMAL: -10, TEXCOORD_0: -15, WEIGHTS_0: -13 }
+const STEPS: Record<string, number> = { NORMAL: -10, TEXCOORD_0: -15, WEIGHTS_0: -13, _SWAY: -12 }
 const FINENESS = 17 // 1/131072 of the size of a mesh: about 0.01 mm on a character, at most 0.5 mm on a whole map
 
 function positionStep(mesh: Mesh) {

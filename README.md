@@ -54,7 +54,7 @@ Open the address it prints. Esc pauses and frees the mouse.
   and three across the middle of the map (upper, middle, lower). The three in the middle belong to nobody at the start.
   Stand in the ring for 3 seconds to lower an enemy flag and 3 more to raise yours. With both teams in the ring nothing moves.
   A team that has all nine wins at once; when the time runs out the team with more flags wins, and with as many each the higher score. Respawning takes at least 30 seconds (`FLAG_RESPAWN` in `src/match.ts`).
-  The cloth is simulated in `src/cloth.ts`, once for all flags.
+  The cloth is simulated in `src/cloth.ts`, once for all flags, the red and white one on the clock tower of `wz_simpang-lima1` too.
 - Ranking: whoever is killed comes back after 5, 10, 30, 60 or 90 seconds, set under New game. Deathmatch: one life; it ends early once one side is left.
 - Team: both teams start and respawn within a few metres of their own `SpawnA` or `SpawnB`. Solo: anywhere on the map.
 - In the ranking, Scores counts how many others a fighter killed, Headshots every shot that
@@ -126,6 +126,8 @@ all others (walls, containers) block people and bullets,
 and `SpawnA` and `SpawnB` are the team starts.
 `deck...` is a floor one can also walk under (the bridges and galleries of `wz_train1`, the upper floors of `wz_simpang-lima1`, the terraces of `wz_italy1`), `railing...` beside it stops a walker but not a jump,
 `netting...` stops people but not bullets, and `glass...` and `soft...` stop nobody. On a map with decks `src/nav.ts` keeps a second layer of cells for them, up to `UPPER` in `src/arena.ts`.
+Laundry (`laundry_cloth...`, `soft_laundry`) and awnings (`awning_1`, `soft_awnings`) move in the wind: `scripts/cloth.mjs` cuts them finer and notes how far each corner can move,
+and the graphics card does the rest (`src/wind.ts`). What hangs must be held at its upper edge. The mesh `soft_flag` is replaced by simulated cloth, red and white.
 Every `Stairs_1_foot` needs its `Stairs_1_top`, at the height of the floor it leads to, with the way between them free.
 
 ## Where the motion comes from

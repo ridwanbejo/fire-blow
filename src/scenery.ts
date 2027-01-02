@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, SphereGeometry, Vector3 } from 'three'
+import { Box3, BoxGeometry, type BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, SRGBColorSpace, SphereGeometry, Vector3 } from 'three'
 import type { Arena } from './arena.ts'
 import { Cloth } from './cloth.ts'
 import { type Flag, REACH } from './flags.ts'
@@ -20,6 +20,21 @@ export function picture(width: number, height: number, draw: (ctx: CanvasRenderi
 const POLE = 4.6 // metres
 const CLOTH = { width: 1.8, height: 1.2 }
 
+/** The threads of a cloth, and where the wind has worn it, towards the loose end. */
+function weave(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas
+  ctx.fillStyle = '#0002'
+  for (let x = 0; x < width; x += 4) ctx.fillRect(x, 0, 1, height)
+  for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1)
+  const wear = ctx.createLinearGradient(0, 0, width, 0)
+  wear.addColorStop(0, '#0003')
+  wear.addColorStop(0.12, '#0000')
+  wear.addColorStop(0.85, '#fff0')
+  wear.addColorStop(1, '#fff3')
+  ctx.fillStyle = wear
+  ctx.fillRect(0, 0, width, height)
+}
+
 /** Dyed cloth: a weave, a hem all around, eyelets at the pole and the letter of the flag. */
 function dye(ctx: CanvasRenderingContext2D, letter: string, color: string, print: string) {
   const { width, height } = ctx.canvas
@@ -29,17 +44,7 @@ function dye(ctx: CanvasRenderingContext2D, letter: string, color: string, print
   ctx.font = `800 ${height * 0.62}px "Barlow Condensed", sans-serif`
   ctx.textAlign = 'center'
   ctx.fillText(letter, width / 2, height * 0.72)
-  ctx.fillStyle = '#0002'
-  for (let x = 0; x < width; x += 4) ctx.fillRect(x, 0, 1, height)
-  for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1)
-  // Worn where the wind beats it, towards the loose end.
-  const wear = ctx.createLinearGradient(0, 0, width, 0)
-  wear.addColorStop(0, '#0003')
-  wear.addColorStop(0.12, '#0000')
-  wear.addColorStop(0.85, '#fff0')
-  wear.addColorStop(1, '#fff3')
-  ctx.fillStyle = wear
-  ctx.fillRect(0, 0, width, height)
+  weave(ctx)
   ctx.fillStyle = '#e9e4d8'
   ctx.fillRect(0, 0, 16, height)
   ctx.strokeStyle = '#0005'
@@ -54,14 +59,17 @@ function dye(ctx: CanvasRenderingContext2D, letter: string, color: string, print
   }
 }
 
-/** The flags of capture the flag. The cloth sinks and rises with who holds it, the ring shows where to stand. */
+/** The flags of capture the flag, and those of the map. The cloth sinks and rises with who holds it, the ring shows where to stand. */
 export class Flagpoles {
   readonly group = new Group()
   // All fly in the same wind, so one cloth does for all.
   private cloth = new Cloth(CLOTH.width, CLOTH.height)
   private poles: { flag: Flag; cloth: Mesh; ring: MeshBasicMaterial; paint: (color: string) => void; color?: string }[]
 
-  constructor(flags: Flag[], arena: Arena) {
+  constructor(flags: Flag[], arena: Arena, map: Object3D) {
+    map.traverse((o) => {
+      if (o instanceof Mesh && o.material.name === 'soft_flag') this.group.add(this.redWhite(o))
+    })
     const pole = new CylinderGeometry(0.03, 0.05, POLE, 12).translate(0, POLE / 2, 0)
     const steel = new MeshStandardMaterial({ color: '#c3c7cb', metalness: 0.7, roughness: 0.35 })
     const brass = new MeshStandardMaterial({ color: '#b98a3a', metalness: 0.8, roughness: 0.3 })
@@ -84,10 +92,8 @@ export class Flagpoles {
         map.needsUpdate = true
       }
       const ring = new MeshBasicMaterial({ transparent: true, opacity: 0.35, side: DoubleSide, depthWrite: false, toneMapped: false })
-      // A little light comes through the cloth.
-      const cloth = new Mesh(this.cloth.geometry, new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.95, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.12 }))
+      const cloth = this.piece(map)
       cloth.position.x = 0.05
-      cloth.frustumCulled = false // its box is that of the first moment
       const stand = new Group().add(...parts.map(([geometry, material]) => new Mesh(geometry, material)), cloth)
       for (const mesh of stand.children) mesh.castShadow = mesh.receiveShadow = true
       stand.add(new Mesh(edge, ring))
@@ -97,8 +103,35 @@ export class Flagpoles {
     })
   }
 
+  private piece(map: CanvasTexture) {
+    // A little light comes through the cloth.
+    const cloth = new Mesh(this.cloth.geometry, new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.95, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.12 }))
+    cloth.castShadow = cloth.receiveShadow = true
+    cloth.frustumCulled = false // its box is that of the first moment
+    return cloth
+  }
+
+  /** The flag of Indonesia, in place of the stiff one that the map has at the same pole. */
+  private redWhite(stiff: Mesh) {
+    stiff.visible = false
+    const { min, max } = new Box3().setFromObject(stiff)
+    const cloth = this.piece(picture(576, 384, (ctx) => {
+      for (const [color, y] of [['#d1101c', 0], ['#f4f1ea', 192]] as const) {
+        ctx.fillStyle = color
+        ctx.fillRect(0, y, 576, 192)
+      }
+      weave(ctx)
+    }))
+    const size = (max.x - min.x) / CLOTH.width
+    cloth.scale.setScalar(size)
+    const { position } = stiff.geometry.attributes
+    const held = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(stiff.matrixWorld)).find((p) => p.x < min.x + 0.01)!
+    cloth.position.set(min.x, max.y - (size * CLOTH.height) / 2, held.z)
+    return cloth
+  }
+
   update(dt: number, teams: Character[]) {
-    if (!this.poles.length) return
+    if (!this.group.children.length) return
     this.cloth.update(dt)
     for (const pole of this.poles) {
       const { flag, cloth, ring, paint } = pole

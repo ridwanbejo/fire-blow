@@ -13,6 +13,7 @@ import { dedup, flatten, join as joinMeshes, prune, simplify, simplifyPrimitive,
 import { MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { MAPS } from '../src/maps.ts'
+import { loosenCloth } from './cloth.mjs'
 import { detailDesert } from './desert.mjs'
 import { paintFlash, paintGrenade, paintSmoke } from './grenade.mjs'
 import { paintGun } from './guns.mjs'
@@ -307,15 +308,16 @@ for (const name of MAPS) {
     if (name.startsWith('tg_')) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.1, error: 0.0003 })
   }
   if (name.startsWith('wz_desert')) await detailDesert(map)
+  loosenCloth(map)
   // One mesh per material draws far faster than hundreds of crates and drums. The game only needs to know
   // what blocks the way (`wall`), what one walks on (`ground`), what one walks through (`soft`, `water`) and so on, so each gets materials of its own.
   const twins = new Map()
   const loose = (node) => LOOSE.exec(node.getName())?.[1]
   // Crates and drums of one kind share their mesh, so each mesh is handled only once.
-  for (const [mesh, name] of new Map(map.getRoot().listNodes().filter((n) => n.getMesh() && !loose(n)).map((n) => [n.getMesh(), n.getName()]))) {
-    const kind = KINDS.find(([, names]) => names.test(name))?.[0] ?? 'wall'
+  for (const [mesh, part] of new Map(map.getRoot().listNodes().filter((n) => n.getMesh() && !loose(n)).map((n) => [n.getMesh(), n.getName()]))) {
+    const kind = KINDS.find(([, names]) => names.test(part))?.[0] ?? 'wall'
     for (const prim of mesh.listPrimitives()) {
-      const name = `${kind}_${prim.getMaterial().getName()}`
+      const name = `${kind}_${part === 'soft_flag' ? 'flag' : prim.getMaterial().getName()}` // the game puts simulated cloth in place of a flag
       if (!twins.has(name)) twins.set(name, prim.getMaterial().clone().setName(name))
       prim.setMaterial(twins.get(name))
     }

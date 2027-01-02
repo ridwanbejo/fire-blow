@@ -21,6 +21,7 @@ import { type Cloud, Smoke } from './smoke.ts'
 import { Flagpoles, graffiti, picture } from './scenery.ts'
 import { Teleports } from './teleport.ts'
 import { AMMO, type AmmoKind, FLASH, GRENADE, GUNS, GUN_KINDS, type GrenadeKind, type GunKind, SMOKE, blastDamage, flashSeconds, lob, speedWith } from './weapons.ts'
+import { catchWind, passWind } from './wind.ts'
 
 export const MODELS = ['9mm-pistol', 'hand-grenade', 'smoke-grenade', 'flash-grenade', ...GUN_KINDS.slice(1).map((kind) => `${kind}-rifle`)].map((name) => asset(`models/${name}.glb`))
 const VIEW = 60 // degrees
@@ -257,6 +258,7 @@ function release(root: Object3D) {
     if (o instanceof InstancedMesh) o.dispose()
     for (const value of Object.values(o.material)) if (value instanceof Texture) value.dispose()
     o.material.dispose()
+    o.customDepthMaterial?.dispose()
   })
 }
 
@@ -273,6 +275,7 @@ export function MapGame(props: Omit<GameProps, 'map'>) {
       if (!(o instanceof Mesh)) return
       for (const texture of Object.values(o.material)) if (texture instanceof Texture) texture.onUpdate = () => texture.source.data.close?.()
     })
+    catchWind(scene)
   }, [scene])
   useEffect(() => () => useLoader.clear(ModelLoader, url), [url])
   return <Game {...props} map={scene} />
@@ -376,7 +379,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
   const finds = useMemo(() => new Finds(), [game])
   const debris = useMemo(() => new Debris(game.arena), [game])
 
-  const flagpoles = useMemo(() => new Flagpoles(game.flags, game.arena), [game])
+  const flagpoles = useMemo(() => new Flagpoles(game.flags, game.arena, map), [game, map])
   const walls = useMemo(() => new Group(), [game])
   const thrown = useMemo(() => new Group(), [game])
   useEffect(() => {
@@ -794,6 +797,7 @@ function Game({ settings, entrants, map, hud, minimap, glare, onView }: GameProp
     const around = (flag: Flag) => new Set(standing.filter((f) => Math.hypot(f.position.x - flag.at.x, f.position.z - flag.at.z) < REACH && f.position.y < 2).map((f) => f.team))
     if (g.ending === ENDING) for (const flag of g.flags) pull(flag, around(flag), dt)
     flagpoles.update(dt, g.teams)
+    passWind(dt)
 
     // Every shot throws the aim up, and it swings back.
     const { kick } = g

@@ -24,7 +24,7 @@ function corners(doc: Document) {
   })
 }
 
-for (const file of ['models/rioter', 'models/uk-sniper-rifle', 'maps/tg_garden2']) {
+for (const file of ['models/rioter', 'models/uk-sniper-rifle', 'maps/tg_garden2', 'maps/wz_desert1']) {
   test(`packing ${file} changes nothing one could see`, async () => {
     const glb = readFileSync(new URL(`../public/${file}.glb`, import.meta.url))
     const small = await compact(glb)
